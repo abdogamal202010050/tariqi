@@ -53,7 +53,20 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 #navBottom button{background:#2a313c;color:#fff;min-width:48px}#navExit{background:var(--acc)!important}
 #navSpeed{position:absolute;z-index:6;inset-inline-end:12px;top:calc(118px + env(safe-area-inset-top));width:64px;height:64px;border-radius:50%;background:#fff;color:#14181f;display:grid;place-content:center;text-align:center;box-shadow:0 3px 12px #0005;line-height:1}
 #navSpeed b{font-size:24px}#navSpeed span{font-size:11px}
-body.nav #sheet,body.nav #top,body.nav #layerBtn{display:none}
+body.nav #sheet,body.nav #top,body.nav #layerBtn,body.nav #search{display:none}
+#search{position:absolute;z-index:5;top:calc(64px + env(safe-area-inset-top));inset-inline-start:10px;inset-inline-end:118px}
+#q{border:0;border-radius:14px;box-shadow:0 2px 10px #0003;min-height:44px;padding-inline:14px;background:var(--bg)}
+#results{margin-top:6px;background:var(--bg);border-radius:14px;box-shadow:0 6px 20px #0004;max-height:46vh;overflow-y:auto}
+#results button{display:block;width:100%;text-align:start;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:10px 14px;font-weight:600}
+#results button small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+#results p{margin:0;padding:12px 14px;color:var(--mute);font-size:14px}
+.planhead{display:flex;justify-content:space-between;align-items:center;gap:8px}.planhead b{font-size:18px}
+.planhead button{min-height:40px;width:40px;padding:0}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--bg);border-radius:14px;padding:4px;margin:10px 0}
+.seg button{background:none;min-height:40px}.seg button[aria-pressed=true]{background:var(--route);color:#fff}
+.planinfo{font-size:20px;font-weight:800;margin-bottom:6px}.planinfo small{font-size:14px;font-weight:400;color:var(--mute)}
+#planMine button{width:100%;margin-bottom:8px;background:var(--bg);text-align:start}
+#planCard .row button{flex:1 1 130px}
 body.nav #banner{bottom:calc(92px + env(safe-area-inset-bottom));z-index:7}
 #banner,#top,#layerBtn{z-index:5}
 #follow{margin-inline-start:auto;background:var(--bg);box-shadow:0 2px 10px #0003;width:44px;padding:0}
@@ -72,6 +85,10 @@ body.nav #banner{bottom:calc(92px + env(safe-area-inset-bottom));z-index:7}
     <button id="follow" class="on" title="تتبّع مكاني" aria-label="تتبّع مكاني">◎</button>
   </div>
   <button id="layerBtn">قمر صناعي</button>
+  <div id="search" role="search">
+    <input id="q" type="search" placeholder="رايح فين؟ دوّر على مكان…" autocomplete="off" enterkeyhint="search" aria-label="دوّر على مكان">
+    <div id="results" class="hidden"></div>
+  </div>
   <div id="banner" class="hidden" role="status" aria-live="assertive"></div>
   <div id="navTop" class="hidden" aria-live="polite"><div id="navIcon"></div><div><div id="navDist"></div><div id="navText"></div></div></div>
   <div id="navSpeed" class="hidden"><b id="navSpd">0</b><span>كم/س</span></div>
@@ -127,6 +144,13 @@ h3{margin:16px 0 8px;font-size:16px}
   </div>
 
   <div class="pane" id="p-home">
+    <div id="planCard" class="card hidden">
+      <div class="planhead"><b id="planTo"></b><button id="planX" class="btn-ghost" aria-label="إلغاء">✕</button></div>
+      <div class="seg" role="group" aria-label="طريقة الحركة"><button data-mode="foot">مشي</button><button data-mode="car">عربية</button></div>
+      <div id="planInfo" class="planinfo"></div>
+      <div id="planMine"></div>
+      <div class="row"><button id="planGo" class="btn-route">ابدأ التوجيه</button><button id="planSave">احفظ المكان ده</button></div>
+    </div>
     <div id="carCard" class="card">
       <div class="carhead">
         <svg id="carArrow" class="hidden" viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--acc)"/><path d="M20 7l9 22-9-5-9 5z" fill="#fff"/></svg>
@@ -143,6 +167,8 @@ h3{margin:16px 0 8px;font-size:16px}
     </div>
     <div id="idle">
       <button class="big btn-acc" id="startRec">● ابدأ سجّل مشوار</button>
+      <div class="row" style="margin-top:10px"><button id="saveHere">احفظ مكاني الحالي</button></div>
+      <p class="muted">علشان تروح مكان جديد: دوّر عليه فوق، أو اضغط مطوّل على أي حتة في الخريطة.</p>
       <h3>رايح فين من هنا؟</h3>
       <div id="sugg" class="sugg"><p class="muted">لما تسجّل مشاوير، هتلاقي هنا الأماكن اللي بتروحها من مكانك الحالي وأسرع طريق ليها.</p></div>
     </div>
@@ -241,6 +267,14 @@ dialog .row{margin-top:16px}
     </div>
   </form>
 </dialog>
+<dialog id="placeDlg">
+  <form method="dialog" id="placeForm">
+    <h2>احفظ المكان</h2>
+    <label for="placeName">اسم المكان</label>
+    <input id="placeName" required placeholder="مثلاً: البيت، الشغل، الجيم">
+    <div class="row"><button type="submit" class="btn-acc">احفظ</button><button type="button" class="btn-ghost" id="placeCancel">ارجع</button></div>
+  </form>
+</dialog>
 <dialog id="askDlg">
   <h2 id="askTitle"></h2>
   <p class="muted" id="askText"></p>
@@ -294,13 +328,14 @@ const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 const ESRI = svc => `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`;
 const FALLBACK_STYLE = { version: 8, sources: { esri: { type: 'raster', tiles: [ESRI('World_Street_Map')], tileSize: 256, maxzoom: 19, attribution: '© Esri' } }, layers: [{ id: 'esri', type: 'raster', source: 'esri' }] };
 try { maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true); } catch {}
-const map = new maplibregl.Map({ container: 'map', style: STYLE_URL, center: [31.2357, 30.0444], zoom: 13, maxPitch: 70, attributionControl: { compact: true } });
+const map = new maplibregl.Map({ container: 'map', style: STYLE_URL, center: [31.2357, 30.0444], zoom: 13, maxPitch: 70, attributionControl: { compact: true, customAttribution: ['Routing: <a href="https://routing.openstreetmap.de/about.html">FOSSGIS OSRM</a>', 'Search: <a href="https://photon.komoot.io">Photon</a>', '<a href="https://www.openstreetmap.org/fixthemap">صلّح الخريطة</a>'] } });
 let styleOk = false, fellBack = false, sat = false;
 map.on('error', () => { if (!styleOk && !fellBack) { fellBack = true; map.setStyle(FALLBACK_STYLE); } });   // vector map unreachable → plain Esri map
 setTimeout(() => { if (!styleOk && !fellBack) { fellBack = true; map.setStyle(FALLBACK_STYLE); } }, 12000);
 const LINES = {   // drawn in this order, last on top
   show:     { color: '#1f6feb', width: 6 },
   carTrail: { color: '#ff4a1c', width: 4, dash: [1.5, 1.5] },
+  plan:     { color: '#1f6feb', width: 7, casing: '#ffffff' },
   trail:    { color: '#ff4a1c', width: 5 },
   guide:    { color: '#19b8ff', width: 10, casing: '#ffffff' }
 };
@@ -346,7 +381,7 @@ function fitTo(pts, maxZoom = 18) {
   const b = new maplibregl.LngLatBounds([pts[0][1], pts[0][0]], [pts[0][1], pts[0][0]]);
   for (const p of pts) b.extend([p[1], p[0]]);
   follow = false; $('follow').classList.remove('on');
-  map.fitBounds(b, { padding: 50, maxZoom, pitch: 0, bearing: 0, duration: 700 });
+  map.fitBounds(b, { padding: { top: 120, bottom: 40, left: 40, right: 40 }, maxZoom, pitch: 0, bearing: 0, duration: 700 });
 }
 const meEl = el('me nohdg', '<svg viewBox="0 0 40 40" width="48" height="48" aria-hidden="true"><circle class="dot" cx="20" cy="20" r="10" fill="#1f6feb" stroke="#fff" stroke-width="4"/><path class="arw" d="M20 3l11 28-11-7-11 7z" fill="#1f6feb" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>');
 let meMarker = null, moveHdg = null, hdgFix = null;
@@ -699,17 +734,30 @@ function prepRoute(r) {
   const ll = idx.map(i => [r.pts[i][0], r.pts[i][1]]), xy = idx.map(i => all[i]);
   const cum = [0]; for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
   const turns = [];
-  for (let i = 1; i < ll.length - 1; i++) {
+  if (r.steps) {                      // planned route: real instructions from the routing engine
+    let from = 0;
+    for (const st of r.steps) {
+      const t = stepText(st); if (!t) continue;
+      const q = toXY(st.loc, o); let bd = Infinity, at = from;
+      for (let i = 0; i < xy.length - 1; i++) {
+        if (cum[i + 1] < from - 5) continue;
+        const sd = segDist(q, xy[i], xy[i + 1]);
+        if (sd.d < bd - 0.5) { bd = sd.d; at = cum[i] + sd.t * (cum[i + 1] - cum[i]); }
+      }
+      from = at; turns.push({ at, ...t });
+    }
+  } else for (let i = 1; i < ll.length - 1; i++) {   // own recorded route: turns from the shape of the path
     if (cum[i] - cum[i - 1] < 8 && turns.length && cum[i] - turns[turns.length - 1].at < 15) continue;
     const b1 = bearing(ll[i - 1], ll[i]), b2 = bearing(ll[i], ll[i + 1]);
-    const d = ((b2 - b1 + 540) % 360) - 180;
-    if (Math.abs(d) >= 35) turns.push({ at: cum[i], dir: d > 0 ? 'يمين' : 'شمال', sharp: Math.abs(d) > 110 });
+    const d = ((b2 - b1 + 540) % 360) - 180, dir = d > 0 ? 'يمين' : 'شمال', sharp = Math.abs(d) > 110;
+    if (Math.abs(d) >= 35) turns.push({ at: cum[i], dir, text: (sharp ? 'لِف ورا ' : 'لِف ') + dir, kind: sharp ? 'u' : 'turn', left: d < 0 });
   }
   return { o, ll, xy, cum, total: cum[cum.length - 1], turns };
 }
-function startGuidance(x) {
+function startGuidance(x, quiet) {
   const r = typeof x === 'object' ? x : state.routes.find(y => y.id === x); if (!r) return 'not_found';
-  stopGuidance(true);
+  stopGuidance(true, quiet); clearPlan();
+  if (!r.planned && !r.temp) navZoom = 17.5;
   const g = prepRoute(r);
   const gNow = guide = { route: r, ...g, off: 0, isOff: false, spoken: new Set(), lastProg: 0, arrived: false, segBearing: null };
   clearShow();
@@ -717,20 +765,21 @@ function startGuidance(x) {
   const end = g.ll[g.ll.length - 1];
   if (!r.temp) showMarks.push(pin(end[0], end[1], '#ff4a1c', r.to));
   $('guideBox').classList.remove('hidden');
-  $('guideTitle').textContent = r.temp ? `راجع للعربية على نفس الطريق اللي مشيته` : `${r.from} ← ${r.to} · المرة دي خدت ${fmtMin(r.dur)}`;
+  $('guideTitle').textContent = r.temp ? `راجع للعربية على نفس الطريق اللي مشيته` : r.planned ? `رايح ${r.to} · حوالي ${fmtMin(r.dur)}` : `${r.from} ← ${r.to} · المرة دي خدت ${fmtMin(r.dur)}`;
   $('stopGuide').classList.toggle('hidden', !r.temp);
   if (!r.temp && !rec) startRecording();
   showTab('home'); syncAwake();
   setNav(true);
+  if (quiet) { if (me) guideStep(me); return 'ok'; }
   fitTo(me ? [...g.ll, [me.lat, me.lng]] : g.ll);                 // quick overview of the whole way…
   if (me) guideStep(me);
   setTimeout(() => { if (guide === gNow) { follow = true; $('follow').classList.add('on'); camUpdate(); } }, 2500);   // …then tilt into driving view
   say(r.temp ? 'يلا نرجع للعربية. امشي على الخط الأزرق' : `يلا بينا على ${r.to}. امشي على الخط الأزرق`);
   return 'ok';
 }
-function stopGuidance(silent) {
+function stopGuidance(silent, keepNav) {
   if (!guide) return;
-  guide = null; setLine('guide', []); clearShow(); setNav(false);
+  guide = null; setLine('guide', []); clearShow(); if (!keepNav) setNav(false);
   $('guideBox').classList.add('hidden'); hideBanner(); syncAwake();
 }
 $('stopGuide').onclick = () => stopGuidance();
@@ -752,7 +801,7 @@ function guideStep(p) {
     if (g.off >= 3 && !g.isOff) {
       g.isOff = true;
       const back = bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]);
-      const msg = `خرجت عن طريقك! ارجع ناحية ${dirName(back)} حوالي ${Math.round(best.d)} متر`;
+      const msg = g.route.planned ? 'خرجت عن الطريق، هجيبلك طريق جديد' : `خرجت عن طريقك! ارجع ناحية ${dirName(back)} حوالي ${Math.round(best.d)} متر`;
       banner(msg, ''); say(msg); buzz([300, 150, 300]);
     } else if (g.isOff) {
       const back = bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]);
@@ -772,15 +821,16 @@ function guideStep(p) {
   const v = me?.spd > 0 ? me.spd : (M.v || 1.3);
   if (nt) {
     const dd = nt.at - prog, ann = Math.max(30, v * 7);            // warn ~7 seconds ahead (further when driving)
-    $('nextTurn').textContent = `${nt.sharp ? 'لِف ورا ' : 'لِف '}${nt.dir} بعد ${Math.round(dd)} متر`;
-    if (!g.isOff && v > 6 && dd < 200 && dd > ann + 40 && !g.spoken.has('p' + nt.at)) { g.spoken.add('p' + nt.at); say(`بعد ${Math.round(dd / 10) * 10} متر، هتلف ${nt.dir}`); }
-    if (!g.isOff && dd < ann && !g.spoken.has(nt.at)) { g.spoken.add(nt.at); say(`بعد ${Math.round(dd / 5) * 5 || 5} متر، لف ${nt.dir}`); buzz([120]); }
-    navCard(nt.sharp ? 'u' : 'turn', nt.dir === 'شمال', dd, `${nt.sharp ? 'لِف ورا' : 'لِف'} ${nt.dir}`);
+    $('nextTurn').textContent = `${nt.text} بعد ${Math.round(dd)} متر`;
+    if (!g.isOff && v > 6 && dd < 200 && dd > ann + 40 && !g.spoken.has('p' + nt.at)) { g.spoken.add('p' + nt.at); say(`بعد ${Math.round(dd / 10) * 10} متر، ${nt.text}`); }
+    if (!g.isOff && dd < ann && !g.spoken.has(nt.at)) { g.spoken.add(nt.at); say(`بعد ${Math.round(dd / 5) * 5 || 5} متر، ${nt.text}`); buzz([120]); }
+    navCard(nt.kind, nt.left, dd, nt.text);
   } else {
     $('nextTurn').textContent = left < 60 ? 'قرّبت توصل!' : 'كمّل على طول';
     navCard(left < 60 ? 'end' : 'straight', false, left, left < 60 ? `${g.route.to} قدامك` : 'كمّل على طول');
   }
-  if (g.isOff) navCard('straight', false, best.d, 'ارجع لطريقك', bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]) - map.getBearing());
+  if (g.isOff && g.route.planned && !g.rerouting && Date.now() - (g.rerouteAt || 0) > 20000) reroute(g);
+  if (g.isOff) navCard('straight', false, best.d, g.route.planned ? 'بجيبلك طريق جديد…' : 'ارجع لطريقك', bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]) - map.getBearing());
   const secs = left * pace;
   $('navEta').textContent = new Date(Date.now() + secs * 1000).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[صم]$/, '');
   $('navMin').textContent = Math.max(1, Math.round(secs / 60));
@@ -799,7 +849,8 @@ const NAV_ICONS = {
   straight: '<path d="M24 42V8M12 20 24 8l12 12"/>',
   turn: '<path d="M14 44V28a10 10 0 0 1 10-10h16M30 8l10 10-10 10"/>',
   u: '<path d="M12 44V20a10 10 0 0 1 20 0v20M22 30l10 10 10-10"/>',
-  end: '<path d="M24 44s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z"/><circle cx="24" cy="21" r="4"/>'
+  end: '<path d="M24 44s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z"/><circle cx="24" cy="21" r="4"/>',
+  round: '<circle cx="24" cy="22" r="8"/><path d="M24 44V30M31 17l7-7M30 10h8v8"/>'
 };
 let navIconKey = '';
 function navCard(kind, left, dist, text, rot) {
@@ -812,6 +863,166 @@ function navCard(kind, left, dist, text, rot) {
 $('navExit').onclick = () => ask('تنهي التوجيه؟', rec && guide && !guide.route.temp ? 'هتقدر تحفظ المشوار أو تلغيه.' : '', () => {
   const save = rec && guide && !guide.route.temp; stopGuidance(); if (save) finishAsk();
 });
+
+/* ---------- search places & plan a new route (Photon + OSRM) ---------- */
+const PHOTON = 'https://photon.komoot.io';
+const OSRM = { car: 'https://routing.openstreetmap.de/routed-car/route/v1/driving/', foot: 'https://routing.openstreetmap.de/routed-foot/route/v1/driving/' };
+const ORD = ['الأول', 'التاني', 'التالت', 'الرابع', 'الخامس', 'السادس', 'السابع', 'التامن'];
+const MOD = {
+  right: ['يمين', 'turn', false], left: ['شمال', 'turn', true], 'slight right': ['يمين شوية', 'turn', false], 'slight left': ['شمال شوية', 'turn', true],
+  'sharp right': ['يمين على الآخر', 'u', false], 'sharp left': ['شمال على الآخر', 'u', true], uturn: ['ورا', 'u', false], straight: ['على طول', 'straight', false]
+};
+function stepText(st) {           // OSRM maneuver → Egyptian Arabic instruction
+  const [dir, kind, left] = MOD[st.mod] || ['على طول', 'straight', false];
+  const where = st.name ? ` في ${st.name}` : '';
+  switch (st.type) {
+    case 'depart': case 'arrive': case 'exit roundabout': case 'exit rotary': return null;
+    case 'roundabout': case 'rotary': case 'roundabout turn':
+      return { text: st.exit ? `في الدوران خد المخرج ${ORD[st.exit - 1] || st.exit}${where}` : `في الدوران لِف ${dir}${where}`, kind: 'round', left: false };
+    case 'fork': return { text: `خليك ${dir}${where}`, kind: kind === 'u' ? 'turn' : kind, left };
+    case 'off ramp': return { text: `اطلع من المخرج ${dir}${where}`, kind: 'turn', left };
+    case 'on ramp': return { text: `اطلع على الطلعة ${dir}${where}`, kind: 'turn', left };
+    case 'end of road': return { text: `في آخر الشارع لِف ${dir}${where}`, kind, left };
+    case 'merge': return { text: `ادخل ${dir}${where}`, kind: 'turn', left };
+    case 'continue': case 'new name': case 'notification': case 'use lane':
+      if (!st.mod || st.mod === 'straight') return null;
+      return { text: `خليك ${dir}${where}`, kind, left };
+    default: return st.mod === 'straight' ? null : { text: (st.mod === 'uturn' ? 'لِف ورا' : `لِف ${dir}`) + where, kind, left };
+  }
+}
+async function osrm(from, to, mode) {
+  const r = await fetch(`${OSRM[mode]}${from.lng.toFixed(6)},${from.lat.toFixed(6)};${to.lng.toFixed(6)},${to.lat.toFixed(6)}?overview=full&geometries=geojson&steps=true`);
+  const d = await r.json();
+  if (d.code !== 'Ok' || !d.routes?.length) throw new Error(d.message || d.code || r.status);
+  return d.routes[0];
+}
+function osrmToRoute(rt, dest, mode) {
+  return {
+    id: 'plan', planned: true, dest, mode, to: dest.name, from: me ? nearestPlace([me.lat, me.lng], 250)?.name || '' : '',
+    pts: rt.geometry.coordinates.map(c => [c[1], c[0]]), dist: rt.distance, dur: rt.duration,
+    steps: rt.legs.flatMap(l => l.steps).map(st => ({ loc: [st.maneuver.location[1], st.maneuver.location[0]], type: st.maneuver.type, mod: st.maneuver.modifier, exit: st.maneuver.exit, name: st.name }))
+  };
+}
+async function reroute(g) {
+  g.rerouting = true; g.rerouteAt = Date.now();
+  try {
+    const rt = await osrm(me, g.route.dest, g.route.mode);
+    if (guide !== g) return;
+    const r = osrmToRoute(rt, g.route.dest, g.route.mode); r.from = g.route.from;
+    startGuidance(r, true); hideBanner(); say('لقيتلك طريق جديد'); banner('لقيتلك طريق جديد', 'ok'); setTimeout(hideBanner, 2500);
+  } catch { g.rerouting = false; banner('مش قادر أجيب طريق جديد دلوقتي — ارجع للخط الأزرق', ''); }
+}
+
+let plan = null, destPin = null, planReq = 0;
+function clearPlan() {
+  plan = null; destPin?.remove(); destPin = null; setLine('plan', []);
+  $('planCard').classList.add('hidden');
+}
+function setDest(d) {
+  $('results').classList.add('hidden'); $('q').blur();
+  plan = { dest: d, mode: plan?.mode || (M.mode === 'drive' ? 'car' : 'foot'), route: null };
+  destPin?.remove(); destPin = pin(d.lat, d.lng, '#ff4a1c', d.name);
+  $('planTo').textContent = d.name; $('planCard').classList.remove('hidden'); showTab('home');
+  renderPlanMode(); fetchPlan();
+}
+function renderPlanMode() { document.querySelectorAll('.seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === plan?.mode)); }
+async function fetchPlan() {
+  if (!plan) return;
+  const my = ++planReq, d = plan.dest;
+  $('planGo').disabled = true; setLine('plan', []);
+  // the user's own saved route to this place, if there is one
+  const here = me && nearestPlace([me.lat, me.lng], 250), there = state.places.find(p => p.name === d.name) || nearestPlace([d.lat, d.lng], 150);
+  const mine = here && there ? groupOf(here.name, there.name) : [];
+  $('planMine').innerHTML = mine.length ? `<button data-id="${mine[0].id}">طريقك انت المعتاد · ${fmtMin(mine[0].dur)} — امشي عليه</button>` : '';
+  if (!me) { $('planInfo').innerHTML = '<small>مستني الـGPS يحدد مكانك…</small>'; return; }
+  $('planInfo').innerHTML = '<small>بحسب الطريق…</small>';
+  try {
+    const rt = await osrm(me, d, plan.mode);
+    if (my !== planReq || !plan) return;
+    plan.route = rt;
+    const pts = rt.geometry.coordinates.map(c => [c[1], c[0]]);
+    setLine('plan', pts); fitTo([...pts, [me.lat, me.lng]]);
+    $('planInfo').innerHTML = `${fmtMin(rt.duration)} <small>· ${fmtDist(rt.distance)} ${plan.mode === 'car' ? 'بالعربية' : 'مشي'}</small>`;
+    $('planGo').disabled = false;
+  } catch (e) {
+    if (my !== planReq) return;
+    $('planInfo').innerHTML = '<small>مش قادر أحسب الطريق دلوقتي. اتأكد من النت وجرّب تاني.</small>';
+  }
+}
+$('planX').onclick = clearPlan;
+document.querySelector('.seg').onclick = e => { const b = e.target.closest('button[data-mode]'); if (!b || !plan) return; plan.mode = b.dataset.mode; renderPlanMode(); fetchPlan(); };
+$('planGo').onclick = () => {
+  if (!plan?.route || !me) return;
+  navZoom = plan.mode === 'car' ? 16.5 : 17.5;
+  startGuidance(osrmToRoute(plan.route, plan.dest, plan.mode));
+};
+$('planMine').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) startGuidance(b.dataset.id); };
+let placeAt = null;
+function askPlace(at, name) { placeAt = at; $('placeName').value = name || ''; $('placeDlg').showModal(); }
+$('planSave').onclick = () => plan && askPlace([plan.dest.lat, plan.dest.lng], plan.dest.name === 'نقطة على الخريطة' ? '' : plan.dest.name);
+$('saveHere').onclick = () => me ? askPlace([me.lat, me.lng], nearestPlace([me.lat, me.lng], 60)?.name || '') : toast('لسه مش عارف مكانك — استنى الـGPS ثانية', '');
+$('placeCancel').onclick = () => $('placeDlg').close();
+$('placeForm').onsubmit = e => {
+  e.preventDefault(); const n = $('placeName').value.trim(); if (!n || !placeAt) return;
+  const ex = state.places.find(x => x.name === n);
+  if (ex) { ex.lat = placeAt[0]; ex.lng = placeAt[1]; } else state.places.push({ name: n, lat: placeAt[0], lng: placeAt[1], n: 1 });
+  save(); $('placeDlg').close(); toast(`اتحفظ "${n}"`, 'ok'); renderRoutes(); renderSugg();
+  if (plan) { plan.dest.name = n; $('planTo').textContent = n; destPin?.remove(); destPin = pin(plan.dest.lat, plan.dest.lng, '#ff4a1c', n); }
+};
+
+/* search box: saved places first, then Photon */
+let qTimer = null, qReq = 0, found = [];
+function showResults(list, note) {
+  found = list;
+  $('results').innerHTML = list.map((r, i) => `<button data-i="${i}">${esc(r.name)}${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</button>`).join('') + (note ? `<p>${esc(note)}</p>` : '');
+  $('results').classList.toggle('hidden', !list.length && !note);
+}
+function localHits(q) {
+  return state.places.filter(p => !q || p.name.includes(q)).map(p => ({ name: p.name, sub: 'مكان محفوظ', lat: p.lat, lng: p.lng }));
+}
+$('q').addEventListener('focus', () => { if (!$('q').value.trim()) showResults(localHits(''), state.places.length ? '' : 'اكتب اسم مكان، شارع، أو منطقة'); });
+$('q').addEventListener('input', () => {
+  const q = $('q').value.trim(); clearTimeout(qTimer);
+  const local = localHits(q);
+  if (q.length < 2) { showResults(local, ''); return; }
+  showResults(local, 'بدوّر…');
+  qTimer = setTimeout(async () => {
+    const my = ++qReq, c = me || { lat: 30.0444, lng: 31.2357 };
+    try {
+      const r = await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=7&lat=${c.lat.toFixed(4)}&lon=${c.lng.toFixed(4)}`);
+      const d = await r.json(); if (my !== qReq) return;
+      const web = (d.features || []).map(f => {
+        const pr = f.properties || {};
+        const name = pr.name || [pr.street, pr.housenumber].filter(Boolean).join(' ') || pr.city || 'مكان';
+        const sub = [pr.street && pr.name ? pr.street : '', pr.district || pr.locality, pr.city, pr.state].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('، ');
+        return { name, sub, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+      });
+      showResults([...local, ...web], web.length ? '' : 'مش لاقي حاجة بالاسم ده — جرّب اسم تاني أو اضغط مطوّل على الخريطة');
+    } catch { if (my === qReq) showResults(local, 'البحث مش شغال دلوقتي — اتأكد من النت'); }
+  }, 450);
+});
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter' && found[0]) setDest(found[0]); if (e.key === 'Escape') $('results').classList.add('hidden'); });
+$('results').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) setDest(found[+b.dataset.i]); };
+map.on('click', () => $('results').classList.add('hidden'));
+
+/* long-press (or right-click) on the map = go there */
+async function pickPoint(ll) {
+  if (navOn) return;
+  buzz([30]);
+  const d = { lat: ll.lat, lng: ll.lng, name: 'نقطة على الخريطة' };
+  const near = nearestPlace([d.lat, d.lng], 60); if (near) d.name = near.name;
+  setDest(d);
+  if (near) return;
+  try {
+    const r = await fetch(`${PHOTON}/reverse?lat=${d.lat.toFixed(6)}&lon=${d.lng.toFixed(6)}`); const j = await r.json(); const pr = j.features?.[0]?.properties;
+    const n = pr && (pr.name || [pr.street, pr.housenumber].filter(Boolean).join(' '));
+    if (n && plan?.dest === d) { d.name = n; $('planTo').textContent = n; destPin?.remove(); destPin = pin(d.lat, d.lng, '#ff4a1c', n); }
+  } catch {}
+}
+let lpTimer = null;
+map.on('touchstart', e => { clearTimeout(lpTimer); if (e.points?.length === 1) lpTimer = setTimeout(() => pickPoint(e.lngLat), 600); });
+for (const ev of ['touchend', 'touchmove', 'touchcancel', 'movestart']) map.on(ev, () => clearTimeout(lpTimer));
+map.on('contextmenu', e => pickPoint(e.lngLat));
 
 /* ---------- feedback ---------- */
 function say(t) {
@@ -879,8 +1090,21 @@ const TOOLS = [
   { name: 'guide_to_car', description: 'وجّه المستخدم لعربيته المركونة على نفس الطريق اللي مشاه منها', input_schema: { type: 'object', properties: {} } },
   { name: 'park_here', description: 'احفظ مكان المستخدم الحالي على إنه مكان ركن العربية', input_schema: { type: 'object', properties: {} } },
   { name: 'clear_parking', description: 'امسح مكان ركن العربية (المستخدم خد عربيته)', input_schema: { type: 'object', properties: {} } },
+  { name: 'go_to_place', description: 'دوّر على مكان بالاسم (أو مكان محفوظ) واحسب طريق جديد ليه من مكان المستخدم، وبعدين المستخدم يدوس ابدأ', input_schema: { type: 'object', properties: { query: { type: 'string' }, mode: { type: 'string', enum: ['foot', 'car'] } }, required: ['query'] } },
   { name: 'show_route', description: 'اعرض مسار محفوظ على الخريطة من غير توجيه', input_schema: { type: 'object', properties: { route_id: { type: 'string' } }, required: ['route_id'] } }
 ];
+async function goToPlace(q, mode) {
+  const local = state.places.find(p => p.name === q) || state.places.find(p => p.name.includes(q));
+  let d = local && { lat: local.lat, lng: local.lng, name: local.name };
+  if (!d) {
+    const c = me || { lat: 30.0444, lng: 31.2357 };
+    const j = await (await fetch(`${PHOTON}/api/?q=${encodeURIComponent(q)}&limit=1&lat=${c.lat}&lon=${c.lng}`)).json();
+    const f = j.features?.[0]; if (!f) return 'not_found';
+    d = { lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], name: f.properties.name || q };
+  }
+  if (mode) plan = { mode };
+  setDest(d); return `destination set: ${d.name}. Tell the user to check the route card and press "ابدأ التوجيه".`;
+}
 function runTool(name, inp) {
   switch (name) {
     case 'start_recording': return startRecording();
@@ -890,6 +1114,7 @@ function runTool(name, inp) {
     case 'guide_to_car': return guideToCar();
     case 'park_here': return parkHere();
     case 'clear_parking': clearParking(); return 'ok';
+    case 'go_to_place': return goToPlace(inp.query, inp.mode);
     case 'show_route': { const r = state.routes.find(x => x.id === inp.route_id); if (!r) return 'not_found'; showRoute(r); return 'ok'; }
   }
   return 'unknown tool';
@@ -900,7 +1125,8 @@ const SYS = `إنت "مساعد طريقي"، مساعد جوّه تطبيق ب�
 - لو قال "خلصت" أو "وصلت" وهو بيسجّل، احفظ بـstop_and_save بأسماء الأماكن (استخدم أسماء موجودة في places لو مناسبة).
 - ما تخترعش طرق أو أماكن مش في البيانات. إنت ما عندكش خريطة شوارع؛ معلوماتك هي المشاوير المحفوظة بس.
 - ممكن تقارن الأوقات وتقوله أنهي طريق أسرع ومتوسط وقته.
-- التطبيق بيحس لوحده إمتى المستخدم ركن العربية ونزل يمشي (من فرق السرعة) وبيحفظ مكانها في parking. لو سأل "العربية فين" قوله بعدها وناحيتها من parking، ولو عايز يرجعلها استخدم guide_to_car. لو قال "ركنت هنا" استخدم park_here، ولو قال إنه خد العربية استخدم clear_parking.`;
+- التطبيق بيحس لوحده إمتى المستخدم ركن العربية ونزل يمشي (من فرق السرعة) وبيحفظ مكانها في parking. لو سأل "العربية فين" قوله بعدها وناحيتها من parking، ولو عايز يرجعلها استخدم guide_to_car. لو قال "ركنت هنا" استخدم park_here، ولو قال إنه خد العربية استخدم clear_parking.
+- لو عايز يروح مكان جديد مالوش مسار محفوظ (أو قال "وديني ..." لمكان مش في route_groups) استخدم go_to_place باسم المكان، وقوله يراجع الطريق ويدوس "ابدأ التوجيه".`;
 async function sendChat(text) {
   const key = $('apiKey').value.trim();
   addMsg(text, 'u');
@@ -922,7 +1148,8 @@ async function sendChat(text) {
       const txt = data.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
       if (data.stop_reason !== 'tool_use') { wait.textContent = txt || 'تمام.'; if ($('speakReplies').checked) sayAlways(txt); break; }
       if (txt) wait.textContent = txt;
-      const results = data.content.filter(c => c.type === 'tool_use').map(c => ({ type: 'tool_result', tool_use_id: c.id, content: String(runTool(c.name, c.input || {})) }));
+      const results = [];
+      for (const c of data.content.filter(c => c.type === 'tool_use')) { let out; try { out = await runTool(c.name, c.input || {}); } catch (e) { out = 'error: ' + e.message; } results.push({ type: 'tool_result', tool_use_id: c.id, content: String(out) }); }
       chat.push({ role: 'user', content: results });
     }
   } catch (err) {
