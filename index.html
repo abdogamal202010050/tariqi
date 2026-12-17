@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#14181f);--ink:light-dark(#14181f,#eef1f5);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#e3e6eb,#2a313c);--card:light-dark(#f4f5f7,#1c222b);--acc:#ff4a1c;--route:#1f6feb;--ok:#13a463}
 *{box-sizing:border-box;min-width:0}
@@ -39,7 +39,23 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
 #gps{font-size:13px;background:var(--bg);padding:6px 12px;border-radius:14px;box-shadow:0 2px 10px #0003;color:var(--mute)}
 #gps.good{color:var(--ok)}#gps.bad{color:var(--acc)}
 #mode{font-size:13px;font-weight:600;background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:14px}
-.caricon{background:var(--acc);border:3px solid #fff;border-radius:50%;display:grid!important;place-items:center;box-shadow:0 2px 8px #0005}
+.caricon{width:38px;height:38px;background:var(--acc);border:3px solid #fff;border-radius:50%;display:grid;place-items:center;box-shadow:0 2px 8px #0005}
+.me{width:48px;height:48px;filter:drop-shadow(0 2px 4px #0006)}.me.nohdg .arw,.me:not(.nohdg) .dot{display:none}
+.pin{width:20px;height:20px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 2px 6px #0005}
+.pin span{position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#14181f;font:600 13px Cairo,sans-serif;padding:0 8px;border-radius:8px;box-shadow:0 1px 4px #0004}
+#navTop{position:absolute;z-index:6;top:calc(10px + env(safe-area-inset-top));inset-inline:10px;display:flex;gap:14px;align-items:center;background:#0f6b5c;color:#fff;border-radius:20px;padding:12px 16px;box-shadow:0 6px 20px #0005}
+#navIcon svg{width:56px;height:56px;display:block}#navIcon.left svg{transform:scaleX(-1)}
+#navDist{font-size:30px;line-height:1.1;font-weight:800;font-variant-numeric:tabular-nums}
+#navText{font-size:18px;font-weight:600;opacity:.95}
+#navBottom{position:absolute;z-index:6;bottom:calc(10px + env(safe-area-inset-bottom));inset-inline:10px;display:flex;gap:6px;align-items:center;background:#14181f;color:#fff;border-radius:20px;padding:8px 10px;box-shadow:0 6px 20px #0005}
+#navBottom .eta{flex:1;text-align:center}#navBottom .eta b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}#navBottom .eta span{font-size:13px;opacity:.75}
+#navBottom .eta.min b{color:#4ade80}
+#navBottom button{background:#2a313c;color:#fff;min-width:48px}#navExit{background:var(--acc)!important}
+#navSpeed{position:absolute;z-index:6;inset-inline-end:12px;top:calc(118px + env(safe-area-inset-top));width:64px;height:64px;border-radius:50%;background:#fff;color:#14181f;display:grid;place-content:center;text-align:center;box-shadow:0 3px 12px #0005;line-height:1}
+#navSpeed b{font-size:24px}#navSpeed span{font-size:11px}
+body.nav #sheet,body.nav #top,body.nav #layerBtn{display:none}
+body.nav #banner{bottom:calc(92px + env(safe-area-inset-bottom));z-index:7}
+#banner,#top,#layerBtn{z-index:5}
 #follow{margin-inline-start:auto;background:var(--bg);box-shadow:0 2px 10px #0003;width:44px;padding:0}
 #follow.on{background:var(--route);color:#fff}
 #layerBtn{position:absolute;z-index:500;top:calc(64px + env(safe-area-inset-top));left:10px;background:var(--bg);box-shadow:0 2px 10px #0003;font-size:14px;padding:6px 12px}
@@ -57,6 +73,15 @@ input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:
   </div>
   <button id="layerBtn">قمر صناعي</button>
   <div id="banner" class="hidden" role="status" aria-live="assertive"></div>
+  <div id="navTop" class="hidden" aria-live="polite"><div id="navIcon"></div><div><div id="navDist"></div><div id="navText"></div></div></div>
+  <div id="navSpeed" class="hidden"><b id="navSpd">0</b><span>كم/س</span></div>
+  <div id="navBottom" class="hidden">
+    <div class="eta"><b id="navEta">–</b><span>توصل</span></div>
+    <div class="eta min"><b id="navMin">–</b><span>دقيقة</span></div>
+    <div class="eta"><b id="navLeft">–</b><span id="navLeftU">متر</span></div>
+    <button id="navCenter" aria-label="رجّع الخريطة على مكاني">◎</button>
+    <button id="navExit">إنهاء</button>
+  </div>
 </div>
 
 <style>
@@ -225,7 +250,7 @@ dialog .row{margin-top:16px}
   </div>
 </dialog>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"></script>
 <script>
 {
 /* ---------- helpers ---------- */
@@ -264,39 +289,95 @@ async function save() {
   catch { try { localStorage.setItem('tariqi', JSON.stringify(state)); } catch {} }
 }
 
-/* ---------- map ---------- */
-const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([30.0444, 31.2357], 13);
-// tile providers that also work when the page is opened as a local file (OSM's own servers block that)
-const esri = (svc, o = {}) => L.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`, { maxNativeZoom: 19, maxZoom: 20, attribution: '© Esri', ...o });
-const BASES = {
-  // OSM needs a Referer, so it only works from a hosted (https) page; from a local file we go straight to Esri
-  street:  () => /^https?:$/.test(location.protocol) ? L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxNativeZoom: 19, maxZoom: 20, attribution: '© OpenStreetMap' }) : esri('World_Street_Map'),
-  street2: () => esri('World_Street_Map'),
-  sat:     () => L.layerGroup([esri('World_Imagery', { maxNativeZoom: 18 }), esri('Reference/World_Transportation'), esri('Reference/World_Boundaries_and_Places')])
+/* ---------- map (MapLibre: vector map, 3D buildings, tilt + rotate) ---------- */
+const STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
+const ESRI = svc => `https://server.arcgisonline.com/ArcGIS/rest/services/${svc}/MapServer/tile/{z}/{y}/{x}`;
+const FALLBACK_STYLE = { version: 8, sources: { esri: { type: 'raster', tiles: [ESRI('World_Street_Map')], tileSize: 256, maxzoom: 19, attribution: '© Esri' } }, layers: [{ id: 'esri', type: 'raster', source: 'esri' }] };
+try { maplibregl.setRTLTextPlugin('https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-rtl-text@0.3.0/dist/mapbox-gl-rtl-text.js', true); } catch {}
+const map = new maplibregl.Map({ container: 'map', style: STYLE_URL, center: [31.2357, 30.0444], zoom: 13, maxPitch: 70, attributionControl: { compact: true } });
+let styleOk = false, fellBack = false, sat = false;
+map.on('error', () => { if (!styleOk && !fellBack) { fellBack = true; map.setStyle(FALLBACK_STYLE); } });   // vector map unreachable → plain Esri map
+setTimeout(() => { if (!styleOk && !fellBack) { fellBack = true; map.setStyle(FALLBACK_STYLE); } }, 12000);
+const LINES = {   // drawn in this order, last on top
+  show:     { color: '#1f6feb', width: 6 },
+  carTrail: { color: '#ff4a1c', width: 4, dash: [1.5, 1.5] },
+  trail:    { color: '#ff4a1c', width: 5 },
+  guide:    { color: '#19b8ff', width: 10, casing: '#ffffff' }
 };
-let baseKey = null, baseLayer = null, tileOk = 0, tileBad = 0;
-function setBase(k) {
-  if (baseLayer) map.removeLayer(baseLayer);
-  baseKey = k; tileOk = tileBad = 0;
-  baseLayer = BASES[k]().addTo(map);
-  const layers = baseLayer.getLayers ? baseLayer.getLayers() : [baseLayer];
-  layers.forEach(l => { l.on('tileload', () => tileOk++); l.on('tileerror', onTileErr); });
-  $('layerBtn').textContent = k === 'sat' ? 'خريطة' : 'قمر صناعي';
-  $('layerBtn').setAttribute('aria-label', k === 'sat' ? 'اعرض الخريطة العادية' : 'اعرض صور القمر الصناعي');
+const lineData = {};
+const geo = pts => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: (pts || []).map(p => [p[1], p[0]]) } });
+function setLine(id, pts) { lineData[id] = pts; map.getSource(id)?.setData(geo(pts)); }
+const firstSymbol = () => map.getStyle()?.layers.find(l => l.type === 'symbol')?.id;
+function applySat() {
+  if (!styleOk) return;
+  const has = !!map.getLayer('sat');
+  if (sat && !has) {
+    if (!map.getSource('sat')) map.addSource('sat', { type: 'raster', tiles: [ESRI('World_Imagery')], tileSize: 256, maxzoom: 18, attribution: '© Esri' });
+    map.addLayer({ id: 'sat', type: 'raster', source: 'sat' }, firstSymbol() || (map.getLayer('show') ? 'show' : undefined));
+  } else if (!sat && has) map.removeLayer('sat');
+  for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion') map.setLayoutProperty(l.id, 'visibility', sat ? 'none' : 'visible');
+  $('layerBtn').textContent = sat ? 'خريطة' : 'قمر صناعي';
+  $('layerBtn').setAttribute('aria-label', sat ? 'اعرض الخريطة العادية' : 'اعرض صور القمر الصناعي');
 }
-function onTileErr() {
-  if (++tileBad < 6 || tileOk) return;
-  if (baseKey === 'street' && /^https?:$/.test(location.protocol)) { setBase('street2'); return; }            // first provider down → try the other one
-  tileBad = -1e9; toast('الخريطة مش بتحمّل — اتأكد إن النت شغال', '');
+map.on('style.load', () => {
+  styleOk = true;
+  for (const [id, st] of Object.entries(LINES)) {
+    if (map.getSource(id)) continue;
+    map.addSource(id, { type: 'geojson', data: geo(lineData[id]) });
+    const layout = { 'line-join': 'round', 'line-cap': 'round' };
+    if (st.casing) map.addLayer({ id: id + '-case', type: 'line', source: id, layout, paint: { 'line-color': st.casing, 'line-width': st.width + 5 } });
+    map.addLayer({ id, type: 'line', source: id, layout, paint: { 'line-color': st.color, 'line-width': st.width, ...(st.dash ? { 'line-dasharray': st.dash } : {}) } });
+  }
+  applySat();
+});
+$('layerBtn').onclick = () => { sat = !sat; applySat(); state.settings.base = sat ? 'sat' : 'street'; save(); };
+
+const el = (cls, html = '') => { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; };
+const mk = (lat, lng, e, o = {}) => new maplibregl.Marker({ element: e, ...o }).setLngLat([lng, lat]).addTo(map);
+function pin(lat, lng, color, label) {
+  const e = el('pin'); e.style.setProperty('--c', color);
+  if (label) { const s = document.createElement('span'); s.textContent = label; e.appendChild(s); }
+  return mk(lat, lng, e);
 }
-$('layerBtn').onclick = () => { setBase(baseKey === 'sat' ? 'street' : 'sat'); state.settings.base = baseKey === 'sat' ? 'sat' : 'street'; save(); };
-const meDot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 });
-const meAcc = L.circle([0, 0], { radius: 10, color: '#1f6feb', weight: 1, fillOpacity: .12 });
-const trail = L.polyline([], { color: '#ff4a1c', weight: 5 }).addTo(map);
-const guideLine = L.polyline([], { color: '#1f6feb', weight: 7, opacity: .75 }).addTo(map);
-const showLayer = L.layerGroup().addTo(map);
-let follow = true, me = null, meShown = false;
-$('follow').onclick = () => { follow = !follow; $('follow').classList.toggle('on', follow); if (follow && me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 17)); };
+let showMarks = [];
+function clearShow() { showMarks.forEach(m => m.remove()); showMarks = []; setLine('show', []); setLine('carTrail', []); }
+function fitTo(pts, maxZoom = 18) {
+  if (!pts.length) return;
+  const b = new maplibregl.LngLatBounds([pts[0][1], pts[0][0]], [pts[0][1], pts[0][0]]);
+  for (const p of pts) b.extend([p[1], p[0]]);
+  follow = false; $('follow').classList.remove('on');
+  map.fitBounds(b, { padding: 50, maxZoom, pitch: 0, bearing: 0, duration: 700 });
+}
+const meEl = el('me nohdg', '<svg viewBox="0 0 40 40" width="48" height="48" aria-hidden="true"><circle class="dot" cx="20" cy="20" r="10" fill="#1f6feb" stroke="#fff" stroke-width="4"/><path class="arw" d="M20 3l11 28-11-7-11 7z" fill="#1f6feb" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>');
+let meMarker = null, moveHdg = null, hdgFix = null;
+function updHdg() {   // direction of travel: GPS course when moving, else from the last fixes
+  if (me.spd > 1 && me.hdg != null && !isNaN(me.hdg)) moveHdg = me.hdg;
+  else if (me.acc < 30) {
+    if (!hdgFix) hdgFix = me;
+    else if (hav([hdgFix.lat, hdgFix.lng], [me.lat, me.lng]) >= 6) { moveHdg = bearing([hdgFix.lat, hdgFix.lng], [me.lat, me.lng]); hdgFix = me; }
+  }
+  const h = moveHdg ?? heading;
+  meEl.classList.toggle('nohdg', h == null);
+  if (h != null) meMarker.setRotation(h);
+}
+let follow = true, me = null, navOn = false, navZoom = 17.5;
+const navHeading = () => (guide && !guide.isOff && guide.segBearing != null) ? guide.segBearing : (moveHdg ?? heading);
+function camUpdate(instant) {
+  if (!me || !follow) return;
+  if (navOn) {
+    const h = navHeading();
+    map.easeTo({ center: [me.lng, me.lat], zoom: navZoom, pitch: 60, bearing: h ?? map.getBearing(), padding: { top: Math.round(map.getContainer().clientHeight * 0.45), bottom: 0, left: 0, right: 0 }, duration: instant ? 0 : 900, easing: t => t });
+  } else map.easeTo({ center: [me.lng, me.lat], duration: instant ? 0 : 500 });
+}
+function setNav(on) {
+  navOn = on; document.body.classList.toggle('nav', on);
+  for (const i of ['navTop', 'navBottom', 'navSpeed']) $(i).classList.toggle('hidden', !on);
+  setTimeout(() => map.resize(), 30);
+  if (!on) map.easeTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
+}
+map.on('zoomend', e => { if (navOn && e.originalEvent) navZoom = Math.min(19, Math.max(14, map.getZoom())); });
+$('follow').onclick = () => { follow = !follow; $('follow').classList.toggle('on', follow); if (follow && me) { if (map.getZoom() < 16) map.jumpTo({ zoom: 17 }); camUpdate(); } };
+$('navCenter').onclick = () => { follow = true; $('follow').classList.add('on'); camUpdate(); };
 map.on('dragstart', () => { follow = false; $('follow').classList.remove('on'); });
 
 /* ---------- GPS ---------- */
@@ -314,11 +395,12 @@ function onPos(p) {
   me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: p.timestamp || Date.now(), spd: c.speed, hdg: c.heading };
   $('gps').className = c.accuracy <= 25 ? 'good' : 'bad';
   $('gps').textContent = `دقة ±${Math.round(c.accuracy)} م`;
-  meDot.setLatLng([me.lat, me.lng]); meAcc.setLatLng([me.lat, me.lng]).setRadius(c.accuracy);
-  if (!meShown) { meAcc.addTo(map); meDot.addTo(map); meShown = true; map.setView([me.lat, me.lng], 17); }
-  else if (follow) map.panTo([me.lat, me.lng], { animate: true });
+  if (!meMarker) { meMarker = mk(me.lat, me.lng, meEl, { rotationAlignment: 'map', pitchAlignment: 'map' }); if (follow) map.jumpTo({ center: [me.lng, me.lat], zoom: 17 }); }
+  else meMarker.setLngLat([me.lng, me.lat]);
+  updHdg();
   if (rec) recordPoint(me);
   if (guide) guideStep(me);
+  camUpdate();
   motion(me);
   renderCar();
   if (!rec) renderSugg();
@@ -340,7 +422,7 @@ let rec = null, tick = null;
 function startRecording() {
   if (rec) return 'already';
   rec = { start: Date.now(), pts: [], dist: 0 };
-  trail.setLatLngs([]);
+  setLine('trail', []);
   $('idle').classList.add('hidden'); $('rec').classList.remove('hidden');
   syncAwake(); startGPS();
   tick = setInterval(updStats, 1000); updStats();
@@ -359,7 +441,7 @@ function recordPoint(p) {
     if (dt > 0 && d / dt > 15) return;       // >54 km/h jump while walking = glitch
     rec.dist += d;
   }
-  rec.pts.push(pt); trail.addLatLng([pt[0], pt[1]]);
+  rec.pts.push(pt); setLine('trail', rec.pts);
 }
 function updStats() {
   if (!rec) return;
@@ -374,7 +456,7 @@ function endRecording() {
   if (guide && !guide.route.temp) stopGuidance(true);
   syncAwake();
   $('rec').classList.add('hidden'); $('idle').classList.remove('hidden');
-  trail.setLatLngs([]); renderSugg();
+  setLine('trail', []); renderSugg();
 }
 function nearestPlace(pt, maxD = 150) {
   let best = null, bd = maxD;
@@ -439,16 +521,14 @@ $('routeList').onclick = e => {
   const r = state.routes.find(x => x.id === b.dataset.id); if (!r) return;
   if (b.dataset.act === 'show') showRoute(r);
   if (b.dataset.act === 'go') startGuidance(r.id);
-  if (b.dataset.act === 'del') ask('تمسح المشوار ده؟', `${r.from} ← ${r.to}، ${fmtDate(r.date)}`, () => { state.routes = state.routes.filter(x => x.id !== r.id); save(); renderRoutes(); showLayer.clearLayers(); });
+  if (b.dataset.act === 'del') ask('تمسح المشوار ده؟', `${r.from} ← ${r.to}، ${fmtDate(r.date)}`, () => { state.routes = state.routes.filter(x => x.id !== r.id); save(); renderRoutes(); clearShow(); });
 };
 function showRoute(r) {
-  showLayer.clearLayers();
+  clearShow();
   const ll = r.pts.map(p => [p[0], p[1]]);
-  L.polyline(ll, { color: '#1f6feb', weight: 6 }).addTo(showLayer);
-  L.circleMarker(ll[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#13a463', fillOpacity: 1 }).bindTooltip(r.from).addTo(showLayer);
-  L.circleMarker(ll[ll.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ff4a1c', fillOpacity: 1 }).bindTooltip(r.to).addTo(showLayer);
-  follow = false; $('follow').classList.remove('on');
-  map.fitBounds(L.latLngBounds(ll), { padding: [30, 30] });
+  setLine('show', ll);
+  showMarks.push(pin(ll[0][0], ll[0][1], '#13a463', r.from), pin(ll[ll.length - 1][0], ll[ll.length - 1][1], '#ff4a1c', r.to));
+  fitTo(ll);
 }
 
 /* suggestions from where I am */
@@ -476,6 +556,7 @@ function motion(p) {
   let v = p.spd != null && p.spd >= 0 ? p.spd : null;
   if (v == null && M.prev && p.acc < 35) { const dt = t - M.prev.t; if (dt >= 0.8) v = hav([M.prev.lat, M.prev.lng], [p.lat, p.lng]) / dt; }
   if (p.acc < 35) M.prev = { lat: p.lat, lng: p.lng, t };
+  if (v != null) M.v = v;
   if (v == null || p.acc > 50) return;
   M.hist.push({ t, v }); while (t - M.hist[0].t > CFG.win) M.hist.shift();
   if (M.hist.length < 3) return;
@@ -532,8 +613,7 @@ function guideToCar() {
   const dist = pk.walked || hav(pts[0], pts[pts.length - 1]);
   return startGuidance({ id: 'car', temp: true, from: 'مكانك', to: 'العربية', pts, dist, dur: dist / 1.3 });
 }
-const carIcon = L.divIcon({ className: 'caricon', iconSize: [38, 38], iconAnchor: [19, 19],
-  html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M6.6 6.2A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.2L19 10.5V18h-2.2v1.6h-2V18H9.2v1.6h-2V18H5v-7.5zM7.4 10h9.2l-1.1-3H8.5zM7.6 14.6a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zm8.8 0a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z"/></svg>' });
+const CAR_SVG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M6.6 6.2A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.2L19 10.5V18h-2.2v1.6h-2V18H9.2v1.6h-2V18H5v-7.5zM7.4 10h9.2l-1.1-3H8.5zM7.6 14.6a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zm8.8 0a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z"/></svg>';
 let carMarker = null, carKey = '', heading = null, carBearing = null;
 function renderMode() { const t = MODE_TXT[M.mode]; $('mode').textContent = t; $('mode').classList.toggle('hidden', !t); renderCar(); }
 function renderCar() {
@@ -555,7 +635,7 @@ function renderCar() {
     return;
   }
   const ll = [pk.lat, pk.lng];
-  if (!carMarker) carMarker = L.marker(ll, { icon: carIcon, title: 'العربية', keyboard: false }).addTo(map); else carMarker.setLatLng(ll);
+  if (!carMarker) carMarker = mk(pk.lat, pk.lng, el('caricon', CAR_SVG)); else carMarker.setLngLat([pk.lng, pk.lat]);
   $('carTitle').textContent = 'عربيتك';
   const ago = fmtMin((Date.now() - pk.t) / 1000);
   if (!me) { $('carInfo').textContent = `ركنتها من ${ago}`; return; }
@@ -584,10 +664,9 @@ $('carActs').onclick = e => {
   if (a === 'drive') { startGPS(); onDriveStart(me); toast('تمام — هسيب الشاشة صاحية، ولما تركن وتنزل هحفظ المكان', 'info'); }
   if (a === 'go') { const r = guideToCar(); if (r === 'no_location') toast('لسه مش عارف مكانك — استنى الـGPS ثانية', ''); }
   if (a === 'show') {
-    const pk = state.parking; showLayer.clearLayers();
-    if (pk.trail.length > 1) L.polyline(pk.trail, { color: '#ff4a1c', weight: 4, dashArray: '6 8' }).addTo(showLayer);
-    follow = false; $('follow').classList.remove('on');
-    map.fitBounds(L.latLngBounds([[pk.lat, pk.lng], ...(me ? [[me.lat, me.lng]] : []), ...pk.trail]), { padding: [40, 40], maxZoom: 18 });
+    const pk = state.parking; clearShow();
+    if (pk.trail.length > 1) setLine('carTrail', pk.trail);
+    fitTo([[pk.lat, pk.lng], ...(me ? [[me.lat, me.lng]] : []), ...pk.trail]);
   }
   if (a === 'clear') ask('خدت العربية؟', 'هشيل مكان الركنة المحفوظ.', clearParking);
 };
@@ -632,24 +711,26 @@ function startGuidance(x) {
   const r = typeof x === 'object' ? x : state.routes.find(y => y.id === x); if (!r) return 'not_found';
   stopGuidance(true);
   const g = prepRoute(r);
-  guide = { route: r, ...g, off: 0, isOff: false, spoken: new Set(), lastProg: 0, arrived: false };
-  showLayer.clearLayers();
-  guideLine.setLatLngs(g.ll);
-  L.circleMarker(g.ll[g.ll.length - 1], { radius: 9, color: '#fff', weight: 3, fillColor: '#ff4a1c', fillOpacity: 1 }).bindTooltip(r.to, { permanent: true, direction: 'top' }).addTo(showLayer);
+  const gNow = guide = { route: r, ...g, off: 0, isOff: false, spoken: new Set(), lastProg: 0, arrived: false, segBearing: null };
+  clearShow();
+  setLine('guide', g.ll);
+  const end = g.ll[g.ll.length - 1];
+  if (!r.temp) showMarks.push(pin(end[0], end[1], '#ff4a1c', r.to));
   $('guideBox').classList.remove('hidden');
   $('guideTitle').textContent = r.temp ? `راجع للعربية على نفس الطريق اللي مشيته` : `${r.from} ← ${r.to} · المرة دي خدت ${fmtMin(r.dur)}`;
   $('stopGuide').classList.toggle('hidden', !r.temp);
   if (!r.temp && !rec) startRecording();
   showTab('home'); syncAwake();
-  if (me) { map.fitBounds(L.latLngBounds([...g.ll, [me.lat, me.lng]]), { padding: [30, 30] }); guideStep(me); }
-  else map.fitBounds(L.latLngBounds(g.ll), { padding: [30, 30] });
-  follow = true; $('follow').classList.add('on');
+  setNav(true);
+  fitTo(me ? [...g.ll, [me.lat, me.lng]] : g.ll);                 // quick overview of the whole way…
+  if (me) guideStep(me);
+  setTimeout(() => { if (guide === gNow) { follow = true; $('follow').classList.add('on'); camUpdate(); } }, 2500);   // …then tilt into driving view
   say(r.temp ? 'يلا نرجع للعربية. امشي على الخط الأزرق' : `يلا بينا على ${r.to}. امشي على الخط الأزرق`);
   return 'ok';
 }
 function stopGuidance(silent) {
   if (!guide) return;
-  guide = null; guideLine.setLatLngs([]); showLayer.clearLayers();
+  guide = null; setLine('guide', []); clearShow(); setNav(false);
   $('guideBox').classList.add('hidden'); hideBanner(); syncAwake();
 }
 $('stopGuide').onclick = () => stopGuidance();
@@ -680,17 +761,32 @@ function guideStep(p) {
   } else {
     if (g.isOff) { banner('رجعت لطريقك 👍', 'ok'); say('تمام، رجعت لطريقك'); setTimeout(hideBanner, 3000); }
     g.off = 0; g.isOff = false; g.lastProg = Math.max(g.lastProg, prog);
+    g.segBearing = bearing(g.ll[bi], g.ll[bi + 1]);
+    setLine('guide', [[g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k], ...g.ll.slice(bi + 1)]);   // only what's left
   }
   const left = Math.max(0, g.total - prog);
   $('prog').style.width = Math.min(100, prog / g.total * 100) + '%';
   const pace = g.route.dur / Math.max(1, g.route.dist);
   $('guideInfo').textContent = `فاضل ${fmtDist(left)} · تقريباً ${fmtMin(left * pace)}`;
   const nt = g.turns.find(t => t.at > prog + 3);
+  const v = me?.spd > 0 ? me.spd : (M.v || 1.3);
   if (nt) {
-    const dd = nt.at - prog;
+    const dd = nt.at - prog, ann = Math.max(30, v * 7);            // warn ~7 seconds ahead (further when driving)
     $('nextTurn').textContent = `${nt.sharp ? 'لِف ورا ' : 'لِف '}${nt.dir} بعد ${Math.round(dd)} متر`;
-    if (!g.isOff && dd < 30 && !g.spoken.has(nt.at)) { g.spoken.add(nt.at); say(`بعد ${Math.round(dd / 5) * 5 || 5} متر، لف ${nt.dir}`); buzz([120]); }
-  } else $('nextTurn').textContent = left < 60 ? 'قرّبت توصل!' : 'كمّل على طول';
+    if (!g.isOff && v > 6 && dd < 200 && dd > ann + 40 && !g.spoken.has('p' + nt.at)) { g.spoken.add('p' + nt.at); say(`بعد ${Math.round(dd / 10) * 10} متر، هتلف ${nt.dir}`); }
+    if (!g.isOff && dd < ann && !g.spoken.has(nt.at)) { g.spoken.add(nt.at); say(`بعد ${Math.round(dd / 5) * 5 || 5} متر، لف ${nt.dir}`); buzz([120]); }
+    navCard(nt.sharp ? 'u' : 'turn', nt.dir === 'شمال', dd, `${nt.sharp ? 'لِف ورا' : 'لِف'} ${nt.dir}`);
+  } else {
+    $('nextTurn').textContent = left < 60 ? 'قرّبت توصل!' : 'كمّل على طول';
+    navCard(left < 60 ? 'end' : 'straight', false, left, left < 60 ? `${g.route.to} قدامك` : 'كمّل على طول');
+  }
+  if (g.isOff) navCard('straight', false, best.d, 'ارجع لطريقك', bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]) - map.getBearing());
+  const secs = left * pace;
+  $('navEta').textContent = new Date(Date.now() + secs * 1000).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[صم]$/, '');
+  $('navMin').textContent = Math.max(1, Math.round(secs / 60));
+  $('navLeft').textContent = left < 1000 ? Math.round(left / 10) * 10 : (left / 1000).toFixed(1);
+  $('navLeftU').textContent = left < 1000 ? 'متر' : 'كم';
+  $('navSpd').textContent = Math.round(v * 3.6);
   if (!g.arrived && left < 25 && hav([p.lat, p.lng], g.ll[g.ll.length - 1]) < 40) {
     g.arrived = true; buzz([200, 100, 200, 100, 200]);
     if (g.route.temp) { say('العربية هنا قدامك'); banner('العربية هنا قدامك!', 'ok'); setTimeout(() => { hideBanner(); stopGuidance(); }, 4000); return; }
@@ -698,6 +794,24 @@ function guideStep(p) {
     setTimeout(() => { hideBanner(); finishAsk(); }, 1500);
   }
 }
+
+const NAV_ICONS = {
+  straight: '<path d="M24 42V8M12 20 24 8l12 12"/>',
+  turn: '<path d="M14 44V28a10 10 0 0 1 10-10h16M30 8l10 10-10 10"/>',
+  u: '<path d="M12 44V20a10 10 0 0 1 20 0v20M22 30l10 10 10-10"/>',
+  end: '<path d="M24 44s-13-13-13-23a13 13 0 0 1 26 0c0 10-13 23-13 23z"/><circle cx="24" cy="21" r="4"/>'
+};
+let navIconKey = '';
+function navCard(kind, left, dist, text, rot) {
+  const key = kind + left;
+  if (key !== navIconKey) { navIconKey = key; $('navIcon').innerHTML = `<svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${NAV_ICONS[kind]}</svg>`; $('navIcon').classList.toggle('left', left); }
+  $('navIcon').firstChild.style.transform = rot != null ? `rotate(${Math.round(rot)}deg)` : '';
+  $('navDist').textContent = dist < 1000 ? `${Math.max(5, Math.round(dist / 5) * 5)} متر` : `${(dist / 1000).toFixed(1)} كم`;
+  $('navText').textContent = text;
+}
+$('navExit').onclick = () => ask('تنهي التوجيه؟', rec && guide && !guide.route.temp ? 'هتقدر تحفظ المشوار أو تلغيه.' : '', () => {
+  const save = rec && guide && !guide.route.temp; stopGuidance(); if (save) finishAsk();
+});
 
 /* ---------- feedback ---------- */
 function say(t) {
@@ -719,7 +833,7 @@ function showTab(t) {
   document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', p.id !== 'p-' + t));
   if (t === 'routes') renderRoutes();
-  setTimeout(() => map.invalidateSize(), 50);
+  setTimeout(() => map.resize(), 50);
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
 
@@ -836,7 +950,7 @@ $('mic').onclick = () => {
   await load();
   bindSetting('apiKey', 'apiKey'); bindSetting('model', 'model'); bindSetting('offDist', 'offDist');
   bindSetting('voiceGuide', 'voiceGuide', 'checked'); bindSetting('carAuto', 'carAuto', 'checked'); bindSetting('driveAwake', 'driveAwake', 'checked'); bindSetting('speakReplies', 'speakReplies', 'checked');
-  setBase(state.settings.base === 'sat' ? 'sat' : 'street');
+  sat = state.settings.base === 'sat'; applySat();
   renderRoutes(); renderCar(); startGPS();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   window.__tariqi = { get state() { return state; }, get guide() { return guide; }, get rec() { return rec; }, M, CFG, startGuidance, saveCurrent,
