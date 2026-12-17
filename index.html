@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14181f">
+<title>طريقي</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14181f);--ink:light-dark(#14181f,#eef1f5);--mute:light-dark(#5b6472,#9aa4b2);--line:light-dark(#e3e6eb,#2a313c);--card:light-dark(#f4f5f7,#1c222b);--acc:#ff4a1c;--route:#1f6feb;--ok:#13a463}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Cairo,system-ui,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:8px 16px;background:var(--card);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--route);outline-offset:2px}
+input,select,textarea{font-size:16px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%}
+.btn-acc{background:var(--acc);color:#fff}
+.btn-route{background:var(--route);color:#fff}
+.btn-ghost{background:transparent;border:1px solid var(--line)}
+.hidden{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#app{display:grid;grid-template-rows:minmax(0,1fr) auto;height:100dvh}
+#mapwrap{position:relative}
+#map{position:absolute;inset:0;background:var(--card)}
+#top{position:absolute;z-index:500;top:calc(10px + env(safe-area-inset-top));inset-inline:10px;display:flex;gap:8px;align-items:center;pointer-events:none}
+#top>*{pointer-events:auto}
+#brand{font-weight:800;font-size:20px;background:var(--bg);padding:4px 14px;border-radius:14px;box-shadow:0 2px 10px #0003}
+#gps{font-size:13px;background:var(--bg);padding:6px 12px;border-radius:14px;box-shadow:0 2px 10px #0003;color:var(--mute)}
+#gps.good{color:var(--ok)}#gps.bad{color:var(--acc)}
+#mode{font-size:13px;font-weight:600;background:var(--ink);color:var(--bg);padding:6px 12px;border-radius:14px}
+.caricon{background:var(--acc);border:3px solid #fff;border-radius:50%;display:grid!important;place-items:center;box-shadow:0 2px 8px #0005}
+#follow{margin-inline-start:auto;background:var(--bg);box-shadow:0 2px 10px #0003;width:44px;padding:0}
+#follow.on{background:var(--route);color:#fff}
+#layerBtn{position:absolute;z-index:500;top:calc(64px + env(safe-area-inset-top));left:10px;background:var(--bg);box-shadow:0 2px 10px #0003;font-size:14px;padding:6px 12px}
+#banner{position:absolute;z-index:500;bottom:12px;inset-inline:10px;background:var(--acc);color:#fff;border-radius:16px;padding:12px 16px;font-weight:600;box-shadow:0 4px 18px #0004}
+#banner.ok{background:var(--ok)}#banner.info{background:var(--route)}
+</style>
+<div id="app">
+<div id="mapwrap">
+  <div id="map" aria-label="الخريطة"></div>
+  <div id="top">
+    <div id="brand">طريقي</div>
+    <div id="gps">الـGPS مش شغال لسه</div>
+    <div id="mode" class="hidden"></div>
+    <button id="follow" class="on" title="تتبّع مكاني" aria-label="تتبّع مكاني">◎</button>
+  </div>
+  <button id="layerBtn">قمر صناعي</button>
+  <div id="banner" class="hidden" role="status" aria-live="assertive"></div>
+</div>
+
+<style>
+#sheet{background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -6px 20px #0002;display:flex;flex-direction:column;max-height:58dvh;padding-bottom:env(safe-area-inset-bottom)}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line)}
+#tabs button{background:none;border-radius:0;font-size:14px;color:var(--mute);border-bottom:3px solid transparent}
+#tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--acc)}
+.pane{overflow-y:auto;padding:14px 16px 18px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row>button{flex:1 1 140px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stat{background:var(--card);border-radius:14px;padding:8px 10px;text-align:center}
+.stat b{display:block;font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.stat span{font-size:13px;color:var(--mute)}
+.big{width:100%;font-size:19px;min-height:58px}
+h3{margin:16px 0 8px;font-size:16px}
+.muted{color:var(--mute);font-size:14px}
+.card{background:var(--card);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.card h4{margin:0 0 4px;font-size:17px}
+.trip{display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:8px 0;flex-wrap:wrap}
+.trip:first-of-type{border-top:0}
+.trip .t{font-variant-numeric:tabular-nums}
+.badge{background:var(--ok);color:#fff;border-radius:8px;padding:0 8px;font-size:13px;margin-inline-start:6px}
+.trip .acts{display:flex;gap:6px}
+.trip .acts button{min-height:40px;padding:4px 12px;font-size:14px;background:var(--bg)}
+.trip .acts button.btn-route{background:var(--route);color:#fff}
+.next{font-size:20px;font-weight:800;margin:6px 0}
+.bar{height:10px;background:var(--card);border-radius:6px;overflow:hidden;margin:8px 0}
+.bar i{display:block;height:100%;background:var(--route);width:0}
+.carhead{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#carArrow{flex:none;transition:transform .3s}
+#carTitle{font-size:17px}
+#carActs button{flex:1 1 110px;background:var(--bg)}
+#carActs button.btn-route{background:var(--route)}
+.sugg button{display:flex;justify-content:space-between;width:100%;margin-bottom:8px;background:var(--card);text-align:start}
+</style>
+<div id="sheet">
+  <div id="tabs" role="tablist">
+    <button role="tab" data-tab="home" aria-selected="true">المشوار</button>
+    <button role="tab" data-tab="routes" aria-selected="false">مساراتي</button>
+    <button role="tab" data-tab="chat" aria-selected="false">المساعد</button>
+    <button role="tab" data-tab="settings" aria-selected="false">الإعدادات</button>
+  </div>
+
+  <div class="pane" id="p-home">
+    <div id="carCard" class="card">
+      <div class="carhead">
+        <svg id="carArrow" class="hidden" viewBox="0 0 40 40" width="44" height="44" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--acc)"/><path d="M20 7l9 22-9-5-9 5z" fill="#fff"/></svg>
+        <div><b id="carTitle">مكان العربية</b><div class="muted" id="carInfo"></div></div>
+      </div>
+      <div class="row" id="carActs"></div>
+    </div>
+    <div id="guideBox" class="hidden">
+      <div class="muted" id="guideTitle"></div>
+      <div class="next" id="nextTurn">امشي على الخط الأزرق</div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="muted" id="guideInfo"></div>
+      <button class="btn-ghost hidden" id="stopGuide" style="margin-top:8px;width:100%">وقّف التوجيه</button>
+    </div>
+    <div id="idle">
+      <button class="big btn-acc" id="startRec">● ابدأ سجّل مشوار</button>
+      <h3>رايح فين من هنا؟</h3>
+      <div id="sugg" class="sugg"><p class="muted">لما تسجّل مشاوير، هتلاقي هنا الأماكن اللي بتروحها من مكانك الحالي وأسرع طريق ليها.</p></div>
+    </div>
+    <div id="rec" class="hidden">
+      <div class="stats">
+        <div class="stat"><b id="sTime">0:00</b><span>الوقت</span></div>
+        <div class="stat"><b id="sDist">0</b><span>متر</span></div>
+        <div class="stat"><b id="sSpeed">0.0</b><span>كم/ساعة</span></div>
+      </div>
+      <div class="row">
+        <button class="btn-acc" id="stopRec">■ خلّصت — احفظ</button>
+        <button class="btn-ghost" id="discard">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="pane hidden" id="p-routes">
+    <div id="routeList"></div>
+  </div>
+
+<style>
+#p-chat{display:flex;flex-direction:column;gap:10px}
+#msgs{display:flex;flex-direction:column;gap:8px;min-height:120px}
+.msg{padding:8px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.u{background:var(--route);color:#fff;align-self:flex-start}
+.msg.a{background:var(--card);align-self:flex-end}
+.msg.s{color:var(--mute);font-size:14px;align-self:center;text-align:center}
+#chatForm{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding-top:6px}
+#chatForm input{flex:1}
+#chatForm button{padding:0 14px}
+#mic.on{background:var(--acc);color:#fff}
+</style>
+  <div class="pane hidden" id="p-chat">
+    <div id="msgs"><div class="msg a">أهلاً! أنا مساعد "طريقي". اسألني عن مشاويرك، أو قولّي مثلاً: "وديني الشغل بأسرع طريق" أو "ابدأ سجّل مشوار".</div></div>
+    <form id="chatForm">
+      <input id="chatIn" placeholder="اكتب أو اضغط الميكروفون…" autocomplete="off">
+      <button type="button" id="mic" aria-label="كلّمني بصوتك">🎤</button>
+      <button type="submit" class="btn-route">ابعت</button>
+    </form>
+  </div>
+
+  <div class="pane hidden" id="p-settings">
+    <h3>المساعد الذكي</h3>
+    <p class="muted">المساعد بيستخدم Claude. حط مفتاح API بتاعك من console.anthropic.com — بيتحفظ على تليفونك بس.</p>
+    <label for="apiKey">مفتاح API</label>
+    <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-...">
+    <label for="model">الموديل</label>
+    <select id="model">
+      <option value="claude-haiku-5-5">Claude Haiku 5.5 (أسرع وأرخص)</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (أذكى)</option>
+    </select>
+    <label class="row" style="margin-top:10px"><input type="checkbox" id="speakReplies" style="width:auto"> اقرا ردود المساعد بصوت</label>
+
+    <h3>التوجيه</h3>
+    <label class="row"><input type="checkbox" id="voiceGuide" style="width:auto" checked> تنبيهات صوتية وأنا ماشي</label>
+    <label for="offDist">نبّهني لو بعدت عن طريقي أكتر من (متر)</label>
+    <input id="offDist" type="number" min="15" max="150" value="35">
+
+    <h3>وضع العربية</h3>
+    <label class="row"><input type="checkbox" id="carAuto" style="width:auto" checked> اعرف لوحدك إمتى ركنت العربية واحفظ مكانها</label>
+    <label class="row"><input type="checkbox" id="driveAwake" style="width:auto" checked> خلّي الشاشة صاحية وأنا سايق (علشان يلحق يحس بالركنة)</label>
+
+    <h3>نسخة احتياطية</h3>
+    <div class="row">
+      <button id="exportBtn">نزّل نسخة احتياطية</button>
+      <button id="importBtn">استرجع من ملف</button>
+      <input type="file" id="importFile" accept=".json,application/json" class="hidden">
+    </div>
+    <h3>الأماكن</h3>
+    <div id="placeList" class="muted"></div>
+    <h3></h3>
+    <button class="btn-ghost" id="wipe" style="color:var(--acc)">امسح كل البيانات</button>
+  </div>
+</div>
+</div>
+
+<style>
+dialog{border:0;border-radius:20px;padding:20px;width:min(420px,92vw);background:var(--bg);color:var(--ink);box-shadow:0 10px 40px #0006}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 6px;font-size:20px}
+dialog label{display:block;margin-top:10px;font-weight:600}
+dialog .row{margin-top:16px}
+</style>
+<dialog id="saveDlg">
+  <form method="dialog" id="saveForm">
+    <h2>احفظ المشوار</h2>
+    <p class="muted" id="saveSummary"></p>
+    <label for="fromName">من</label>
+    <input id="fromName" list="placesDL" required placeholder="مثلاً: البيت">
+    <label for="toName">إلى</label>
+    <input id="toName" list="placesDL" required placeholder="مثلاً: الشغل">
+    <datalist id="placesDL"></datalist>
+    <div class="row">
+      <button type="submit" class="btn-acc" value="save">احفظ</button>
+      <button type="button" class="btn-ghost" id="saveCancel">ارجع</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="askDlg">
+  <h2 id="askTitle"></h2>
+  <p class="muted" id="askText"></p>
+  <div class="row">
+    <button class="btn-acc" id="askYes">أيوه</button>
+    <button class="btn-ghost" id="askNo">لأ</button>
+  </div>
+</dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const R = 6371000, rad = d => d * Math.PI / 180;
+function hav(a, b) { // [lat,lng]
+  const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+function bearing(a, b) {
+  const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+  const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
+  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+}
+const dirName = b => ['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'][Math.round(b / 45) % 8];
+const fmtDur = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}` : `${m}:${String(x).padStart(2,'0')}`; };
+const fmtMin = s => { const m = Math.round(s / 60); if (m < 1) return 'أقل من دقيقة'; if (m >= 1440) { const d = Math.round(m / 1440); return d === 1 ? 'يوم' : d === 2 ? 'يومين' : `${d} أيام`; } return m < 60 ? `${m} دقيقة` : `${Math.floor(m/60)} ساعة و${m%60} دقيقة`; };
+const fmtDist = m => m < 1000 ? `${Math.round(m)} متر` : `${(m/1000).toFixed(2)} كم`;
+const fmtDate = t => new Date(t).toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' + new Date(t).toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+/* ---------- storage (IndexedDB with localStorage fallback) ---------- */
+let state = { routes: [], places: [], settings: {} };
+const DBN = 'tariqi', ST = 'kv';
+function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DBN, 1); r.onupgradeneeded = () => r.result.createObjectStore(ST); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function load() {
+  try { const db = await idb(); const v = await new Promise((ok, no) => { const q = db.transaction(ST).objectStore(ST).get('state'); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }); if (v) state = v; }
+  catch { try { const v = localStorage.getItem('tariqi'); if (v) state = JSON.parse(v); } catch {} }
+  state.routes ||= []; state.places ||= []; state.settings ||= {}; state.parking ||= null;
+  try { navigator.storage?.persist?.(); } catch {}
+}
+async function save() {
+  try { const db = await idb(); await new Promise((ok, no) => { const t = db.transaction(ST, 'readwrite'); t.objectStore(ST).put(state, 'state'); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+  catch { try { localStorage.setItem('tariqi', JSON.stringify(state)); } catch {} }
+}
+
+/* ---------- map ---------- */
+const map = L.map('map', { zoomControl: false, attributionControl: true }).setView([30.0444, 31.2357], 13);
+// tile providers that also work when the page is opened as a local file (OSM's own servers block that)
+const BASES = {
+  street:  () => L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap © CARTO' }),
+  street2: () => L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 19, maxZoom: 20, attribution: '© Esri' }),
+  sat:     () => L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxNativeZoom: 18, maxZoom: 20, attribution: '© Esri' }),
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap © CARTO' })])
+};
+let baseKey = null, baseLayer = null, tileOk = 0, tileBad = 0;
+function setBase(k) {
+  if (baseLayer) map.removeLayer(baseLayer);
+  baseKey = k; tileOk = tileBad = 0;
+  baseLayer = BASES[k]().addTo(map);
+  const layers = baseLayer.getLayers ? baseLayer.getLayers() : [baseLayer];
+  layers.forEach(l => { l.on('tileload', () => tileOk++); l.on('tileerror', onTileErr); });
+  $('layerBtn').textContent = k === 'sat' ? 'خريطة' : 'قمر صناعي';
+  $('layerBtn').setAttribute('aria-label', k === 'sat' ? 'اعرض الخريطة العادية' : 'اعرض صور القمر الصناعي');
+}
+function onTileErr() {
+  if (++tileBad < 6 || tileOk) return;
+  if (baseKey === 'street') { setBase('street2'); return; }            // first provider down → try the other one
+  tileBad = -1e9; toast('الخريطة مش بتحمّل — اتأكد إن النت شغال', '');
+}
+$('layerBtn').onclick = () => { setBase(baseKey === 'sat' ? 'street' : 'sat'); state.settings.base = baseKey === 'sat' ? 'sat' : 'street'; save(); };
+const meDot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#1f6feb', fillOpacity: 1 });
+const meAcc = L.circle([0, 0], { radius: 10, color: '#1f6feb', weight: 1, fillOpacity: .12 });
+const trail = L.polyline([], { color: '#ff4a1c', weight: 5 }).addTo(map);
+const guideLine = L.polyline([], { color: '#1f6feb', weight: 7, opacity: .75 }).addTo(map);
+const showLayer = L.layerGroup().addTo(map);
+let follow = true, me = null, meShown = false;
+$('follow').onclick = () => { follow = !follow; $('follow').classList.toggle('on', follow); if (follow && me) map.setView([me.lat, me.lng], Math.max(map.getZoom(), 17)); };
+map.on('dragstart', () => { follow = false; $('follow').classList.remove('on'); });
+
+/* ---------- GPS ---------- */
+let watchId = null;
+function startGPS() {
+  if (!('geolocation' in navigator)) { $('gps').textContent = 'التليفون مش بيدعم GPS'; return; }
+  if (watchId !== null) return;
+  watchId = navigator.geolocation.watchPosition(onPos, e => {
+    $('gps').className = 'bad';
+    $('gps').textContent = e.code === 1 ? 'محتاج إذن الموقع' : 'مش لاقي إشارة GPS';
+  }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
+}
+function onPos(p) {
+  const c = p.coords;
+  me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, t: p.timestamp || Date.now(), spd: c.speed, hdg: c.heading };
+  $('gps').className = c.accuracy <= 25 ? 'good' : 'bad';
+  $('gps').textContent = `دقة ±${Math.round(c.accuracy)} م`;
+  meDot.setLatLng([me.lat, me.lng]); meAcc.setLatLng([me.lat, me.lng]).setRadius(c.accuracy);
+  if (!meShown) { meAcc.addTo(map); meDot.addTo(map); meShown = true; map.setView([me.lat, me.lng], 17); }
+  else if (follow) map.panTo([me.lat, me.lng], { animate: true });
+  if (rec) recordPoint(me);
+  if (guide) guideStep(me);
+  motion(me);
+  renderCar();
+  if (!rec) renderSugg();
+}
+
+/* ---------- wake lock ---------- */
+let wake = null;
+async function keepAwake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); }
+    if (!on && wake) { await wake.release(); wake = null; }
+  } catch {}
+}
+const syncAwake = () => keepAwake(!!(rec || guide || (M.mode === 'drive' && state.settings.driveAwake !== false)));
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') syncAwake(); });
+
+/* ---------- recording ---------- */
+let rec = null, tick = null;
+function startRecording() {
+  if (rec) return 'already';
+  rec = { start: Date.now(), pts: [], dist: 0 };
+  trail.setLatLngs([]);
+  $('idle').classList.add('hidden'); $('rec').classList.remove('hidden');
+  syncAwake(); startGPS();
+  tick = setInterval(updStats, 1000); updStats();
+  if (me && me.acc <= 40) recordPoint(me);
+  showTab('home');
+  return 'ok';
+}
+function recordPoint(p) {
+  if (p.acc > 40) return; // ignore bad fixes
+  const last = rec.pts[rec.pts.length - 1];
+  const pt = [+p.lat.toFixed(6), +p.lng.toFixed(6), Math.round((p.t - rec.start) / 1000), Math.round(p.acc)];
+  if (last) {
+    const d = hav(last, pt);
+    if (d < Math.max(4, p.acc * 0.5)) return; // jitter
+    const dt = pt[2] - last[2];
+    if (dt > 0 && d / dt > 15) return;       // >54 km/h jump while walking = glitch
+    rec.dist += d;
+  }
+  rec.pts.push(pt); trail.addLatLng([pt[0], pt[1]]);
+}
+function updStats() {
+  if (!rec) return;
+  const el = (Date.now() - rec.start) / 1000;
+  $('sTime').textContent = fmtDur(el);
+  $('sDist').textContent = Math.round(rec.dist);
+  const spd = me?.spd != null && me.spd >= 0 ? me.spd * 3.6 : (el > 0 ? rec.dist / el * 3.6 : 0);
+  $('sSpeed').textContent = spd.toFixed(1);
+}
+function endRecording() {
+  clearInterval(tick); rec = null;
+  if (guide && !guide.route.temp) stopGuidance(true);
+  syncAwake();
+  $('rec').classList.add('hidden'); $('idle').classList.remove('hidden');
+  trail.setLatLngs([]); renderSugg();
+}
+function nearestPlace(pt, maxD = 150) {
+  let best = null, bd = maxD;
+  for (const p of state.places) { const d = hav(pt, [p.lat, p.lng]); if (d < bd) { bd = d; best = p; } }
+  return best;
+}
+function upsertPlace(name, pt) {
+  name = name.trim();
+  let p = state.places.find(x => x.name === name);
+  if (!p) { state.places.push({ name, lat: pt[0], lng: pt[1], n: 1 }); return; }
+  p.lat = (p.lat * p.n + pt[0]) / (p.n + 1); p.lng = (p.lng * p.n + pt[1]) / (p.n + 1); p.n++;
+}
+function finishAsk() {
+  if (!rec) return;
+  if (rec.pts.length < 2 || rec.dist < 30) { toast('المشوار قصير قوي ومش هيتحفظ', 'info'); endRecording(); return; }
+  const a = rec.pts[0], b = rec.pts[rec.pts.length - 1];
+  $('fromName').value = nearestPlace(a)?.name || (guide ? guide.route.from : '');
+  $('toName').value = nearestPlace(b)?.name || (guide ? guide.route.to : '');
+  $('saveSummary').textContent = `${fmtDist(rec.dist)} في ${fmtMin(b[2])}`;
+  fillPlacesDL(); $('saveDlg').showModal();
+}
+function saveCurrent(from, to) {
+  if (!rec || rec.pts.length < 2) return null;
+  const pts = rec.pts, a = pts[0], b = pts[pts.length - 1];
+  const r = { id: uid(), from: from.trim(), to: to.trim(), date: rec.start, dist: Math.round(rec.dist), dur: b[2], pts };
+  state.routes.push(r); upsertPlace(r.from, a); upsertPlace(r.to, b);
+  save(); endRecording(); renderRoutes();
+  const g = groupOf(r.from, r.to), best = g[0];
+  toast(best.id === r.id && g.length > 1 ? `رقم قياسي! ده أسرع مشوار من ${r.from} لـ${r.to}` : `اتحفظ: ${r.from} ← ${r.to} في ${fmtMin(r.dur)}`, 'ok');
+  return r;
+}
+$('startRec').onclick = startRecording;
+$('stopRec').onclick = finishAsk;
+$('discard').onclick = () => ask('تلغي المشوار ده؟', 'المسار اللي اتسجّل مش هيتحفظ.', endRecording);
+$('saveCancel').onclick = () => $('saveDlg').close();
+$('saveForm').onsubmit = e => { e.preventDefault(); const f = $('fromName').value, t = $('toName').value; if (!f.trim() || !t.trim()) return; $('saveDlg').close(); saveCurrent(f, t); };
+function fillPlacesDL() { $('placesDL').innerHTML = state.places.map(p => `<option value="${esc(p.name)}">`).join(''); }
+
+/* ---------- routes / grouping ---------- */
+const groupOf = (from, to) => state.routes.filter(r => r.from === from && r.to === to).sort((a, b) => a.dur - b.dur);
+function groups() {
+  const m = new Map();
+  for (const r of state.routes) { const k = r.from + '\u0000' + r.to; if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
+  return [...m.values()].map(rs => rs.sort((a, b) => a.dur - b.dur)).sort((a, b) => b.length - a.length);
+}
+function renderRoutes() {
+  const gs = groups();
+  if (!gs.length) { $('routeList').innerHTML = '<p class="muted">لسه مفيش مشاوير محفوظة. ابدأ سجّل أول مشوار من تبويب "المشوار".</p>'; return; }
+  $('routeList').innerHTML = gs.map(rs => {
+    const avg = rs.reduce((s, r) => s + r.dur, 0) / rs.length;
+    return `<div class="card"><h4>${esc(rs[0].from)} ← ${esc(rs[0].to)}</h4>
+      <div class="muted">${rs.length} مشوار · أسرع ${fmtMin(rs[0].dur)} · المتوسط ${fmtMin(avg)}</div>
+      ${rs.map((r, i) => `<div class="trip"><div><span class="t">${fmtMin(r.dur)} · ${fmtDist(r.dist)}</span>${i === 0 && rs.length > 1 ? '<span class="badge">الأسرع</span>' : ''}<div class="muted">${esc(fmtDate(r.date))}</div></div>
+        <div class="acts"><button data-act="show" data-id="${r.id}">اعرض</button><button data-act="go" data-id="${r.id}" class="btn-route">امشي عليه</button><button data-act="del" data-id="${r.id}" aria-label="امسح">✕</button></div></div>`).join('')}
+    </div>`;
+  }).join('');
+  const pl = state.places;
+  $('placeList').innerHTML = pl.length ? pl.map(p => `${esc(p.name)}`).join(' · ') : 'لسه مفيش أماكن.';
+}
+$('routeList').onclick = e => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  const r = state.routes.find(x => x.id === b.dataset.id); if (!r) return;
+  if (b.dataset.act === 'show') showRoute(r);
+  if (b.dataset.act === 'go') startGuidance(r.id);
+  if (b.dataset.act === 'del') ask('تمسح المشوار ده؟', `${r.from} ← ${r.to}، ${fmtDate(r.date)}`, () => { state.routes = state.routes.filter(x => x.id !== r.id); save(); renderRoutes(); showLayer.clearLayers(); });
+};
+function showRoute(r) {
+  showLayer.clearLayers();
+  const ll = r.pts.map(p => [p[0], p[1]]);
+  L.polyline(ll, { color: '#1f6feb', weight: 6 }).addTo(showLayer);
+  L.circleMarker(ll[0], { radius: 8, color: '#fff', weight: 3, fillColor: '#13a463', fillOpacity: 1 }).bindTooltip(r.from).addTo(showLayer);
+  L.circleMarker(ll[ll.length - 1], { radius: 8, color: '#fff', weight: 3, fillColor: '#ff4a1c', fillOpacity: 1 }).bindTooltip(r.to).addTo(showLayer);
+  follow = false; $('follow').classList.remove('on');
+  map.fitBounds(L.latLngBounds(ll), { padding: [30, 30] });
+}
+
+/* suggestions from where I am */
+function renderSugg() {
+  if (!me || !state.routes.length) return;
+  const here = nearestPlace([me.lat, me.lng], 250);
+  const box = $('sugg');
+  if (!here) { box.innerHTML = '<p class="muted">إنت مش قريب من مكان محفوظ. لما تبدأ مشوار من هنا وتحفظه، المكان ده هيتسجّل.</p>'; return; }
+  const gs = groups().filter(rs => rs[0].from === here.name);
+  box.innerHTML = gs.length ? `<p class="muted">إنت في: ${esc(here.name)}</p>` + gs.map(rs => `<button data-id="${rs[0].id}"><span>← ${esc(rs[0].to)}</span><span class="muted">${fmtMin(rs[0].dur)}</span></button>`).join('')
+    : `<p class="muted">إنت في: ${esc(here.name)} — لسه مفيش مشاوير محفوظة بتبدأ من هنا.</p>`;
+}
+$('sugg').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) startGuidance(b.dataset.id); };
+
+/* ---------- car mode: driving → parked → walking ---------- */
+// speeds in m/s, times in seconds
+const CFG = { driveV: 6, driveSecs: 25, walkV: 2.5, stopV: 1.2, parkAway: 50, parkWait: 300, win: 20 };
+const M = { mode: 'unknown', hist: [], driveSince: null, cand: null, prev: null, lastSlow: null };
+const MODE_TXT = { unknown: '', walk: 'ماشي', still: 'واقف', drive: 'في العربية' };
+const median = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+function motion(p) {
+  if (state.parking?.tracking && M.mode !== 'drive') trackFoot(p);
+  if (state.settings.carAuto === false) return;
+  const t = p.t / 1000;
+  let v = p.spd != null && p.spd >= 0 ? p.spd : null;
+  if (v == null && M.prev && p.acc < 35) { const dt = t - M.prev.t; if (dt >= 0.8) v = hav([M.prev.lat, M.prev.lng], [p.lat, p.lng]) / dt; }
+  if (p.acc < 35) M.prev = { lat: p.lat, lng: p.lng, t };
+  if (v == null || p.acc > 50) return;
+  M.hist.push({ t, v }); while (t - M.hist[0].t > CFG.win) M.hist.shift();
+  if (M.hist.length < 3) return;
+  const vm = median(M.hist.map(h => h.v));
+  if (v < CFG.walkV) { M.lastSlow = { lat: p.lat, lng: p.lng }; if (state.parking?.tracking) state.parking.slowIdx = state.parking.trail.length; }   // instant speed: last spot before the vehicle moved
+  if (vm > CFG.driveV) {
+    M.driveSince ??= t;
+    if (M.mode !== 'drive' && t - M.driveSince >= CFG.driveSecs) onDriveStart(p);
+  } else if (vm < CFG.driveV * 0.6) M.driveSince = null;
+  if (M.mode === 'drive') {
+    if (!M.cand && v < CFG.stopV) M.cand = { lat: p.lat, lng: p.lng, acc: p.acc, t: p.t }; // car stopped here
+    if (M.cand) M.cand.fast = v > 5 ? (M.cand.fast || 0) + 1 : 0;
+    if (M.cand && (M.cand.fast >= 2 || vm > 4)) M.cand = null;                            // only traffic — moving again
+    if (M.cand && vm < CFG.walkV && v < CFG.walkV + 1) {
+      const away = hav([M.cand.lat, M.cand.lng], [p.lat, p.lng]);
+      if ((away > CFG.parkAway && p.acc < 30) || (p.t - M.cand.t) / 1000 > CFG.parkWait) setParking(M.cand, 'auto');
+    }
+  } else {
+    const m = vm < 0.5 ? 'still' : vm < CFG.walkV ? 'walk' : M.mode;
+    if (m !== M.mode) { M.mode = m; renderMode(); }
+  }
+}
+function onDriveStart(p) {
+  M.mode = 'drive'; M.cand = null; renderMode(); syncAwake();
+  const pk = state.parking; if (!pk) return;
+  const from = M.lastSlow || (p && { lat: p.lat, lng: p.lng });
+  const near = from && hav([pk.lat, pk.lng], [from.lat, from.lng]) < 80;
+  const fluke = pk.how === 'auto' && (pk.walked || 0) < 60 && ((p?.t ?? Date.now()) - pk.t) < 5 * 60000;
+  if (fluke || near) { clearParking(); if (!fluke) toast('خدت العربية — هحفظ مكانها تاني لما تركن', 'info'); }
+  else if (pk.tracking) { pk.tracking = false; if (pk.slowIdx) pk.trail.length = Math.min(pk.trail.length, pk.slowIdx); save(); toast('شكلك راكب مواصلة تانية — مكان عربيتك لسه محفوظ', 'info'); }
+}
+function setParking(c, how) {
+  state.parking = { lat: c.lat, lng: c.lng, acc: Math.round(c.acc || 0), t: c.t || Date.now(), how, trail: [[+c.lat.toFixed(6), +c.lng.toFixed(6)]], walked: 0, tracking: true };
+  M.mode = 'walk'; M.cand = null; M.driveSince = null; M.hist = [];
+  save(); renderMode(); syncAwake();
+  if (me) trackFoot(me);
+  const msg = how === 'auto' ? 'حسّيت إنك ركنت — حفظت مكان العربية' : 'حفظت مكان العربية';
+  toast(msg, 'ok'); say(msg); buzz([150, 80, 150]);
+}
+function clearParking() { state.parking = null; save(); renderCar(); }
+function trackFoot(p) {
+  const pk = state.parking; if (p.acc > 40) return;
+  const tr = pk.trail, pt = [+p.lat.toFixed(6), +p.lng.toFixed(6)], d = hav(tr[tr.length - 1], pt);
+  if (d < Math.max(5, p.acc * 0.5)) return;
+  tr.push(pt); pk.walked = (pk.walked || 0) + d;
+  if (tr.length > 5000) tr.splice(1, 1);
+  if (tr.length % 5 === 0) save();
+}
+function guideToCar() {
+  const pk = state.parking; if (!pk) return 'no_parking';
+  let pts = pk.trail.slice().reverse();                 // from where I stopped walking … back to the car
+  if (pts.length < 2) { if (!me) return 'no_location'; pts = [[me.lat, me.lng], pts[0]]; }
+  pk.tracking = false; save();
+  const dist = pk.walked || hav(pts[0], pts[pts.length - 1]);
+  return startGuidance({ id: 'car', temp: true, from: 'مكانك', to: 'العربية', pts, dist, dur: dist / 1.3 });
+}
+const carIcon = L.divIcon({ className: 'caricon', iconSize: [38, 38], iconAnchor: [19, 19],
+  html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="#fff" d="M6.6 6.2A2 2 0 0 1 8.5 5h7a2 2 0 0 1 1.9 1.2L19 10.5V18h-2.2v1.6h-2V18H9.2v1.6h-2V18H5v-7.5zM7.4 10h9.2l-1.1-3H8.5zM7.6 14.6a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6zm8.8 0a1.3 1.3 0 1 0 0-2.6 1.3 1.3 0 0 0 0 2.6z"/></svg>' });
+let carMarker = null, carKey = '', heading = null, carBearing = null;
+function renderMode() { const t = MODE_TXT[M.mode]; $('mode').textContent = t; $('mode').classList.toggle('hidden', !t); renderCar(); }
+function renderCar() {
+  const pk = state.parking;
+  const key = pk ? 'p' : 'n' + M.mode;
+  if (key !== carKey) {
+    carKey = key;
+    $('carActs').innerHTML = pk
+      ? '<button data-car="go" class="btn-route">رجّعني للعربية</button><button data-car="show">اعرضها</button><button data-car="clear">خدت العربية</button>'
+      : (M.mode === 'drive' ? '' : '<button data-car="drive">أنا سايق دلوقتي</button>') + '<button data-car="here">ركنت هنا</button>';
+  }
+  if (!pk) {
+    if (carMarker) { carMarker.remove(); carMarker = null; }
+    $('carArrow').classList.add('hidden');
+    $('carTitle').textContent = M.mode === 'drive' ? 'إنت في العربية' : 'مكان العربية';
+    $('carInfo').textContent = state.settings.carAuto === false ? 'الاكتشاف التلقائي مقفول من الإعدادات — استخدم "ركنت هنا".'
+      : M.mode === 'drive' ? 'أول ما تركن وتنزل تمشي، هحفظ مكان العربية لوحدي.'
+      : 'لما تسوق وتركن هحفظ مكان العربية لوحدي، أو دوس "ركنت هنا".';
+    return;
+  }
+  const ll = [pk.lat, pk.lng];
+  if (!carMarker) carMarker = L.marker(ll, { icon: carIcon, title: 'العربية', keyboard: false }).addTo(map); else carMarker.setLatLng(ll);
+  $('carTitle').textContent = 'عربيتك';
+  const ago = fmtMin((Date.now() - pk.t) / 1000);
+  if (!me) { $('carInfo').textContent = `ركنتها من ${ago}`; return; }
+  const d = hav([me.lat, me.lng], ll); carBearing = bearing([me.lat, me.lng], ll);
+  $('carInfo').textContent = d < 20 ? `العربية جنبك · ركنتها من ${ago}` : `على بعد ${fmtDist(d)} ناحية ${dirName(carBearing)} · ركنتها من ${ago}${curHeading() == null ? ' (السهم: الشمال لفوق)' : ''}`;
+  $('carArrow').classList.toggle('hidden', d < 20); rotateArrow();
+}
+const curHeading = () => heading ?? (me?.spd > 1 && me.hdg != null && !isNaN(me.hdg) ? me.hdg : null);
+function rotateArrow() { if (carBearing != null) $('carArrow').style.transform = `rotate(${carBearing - (curHeading() ?? 0)}deg)`; }
+function onOrient(e) {
+  let h = null;
+  if (e.webkitCompassHeading != null) h = e.webkitCompassHeading;
+  else if (e.absolute && e.alpha != null) h = (360 - e.alpha) % 360;
+  if (h != null) { heading = h; rotateArrow(); }
+}
+addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOrient);
+const askOrient = () => { try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {} };
+function parkHere() {
+  if (!me) { toast('لسه مش عارف مكانك — استنى الـGPS ثانية', ''); return 'no_location'; }
+  setParking({ lat: me.lat, lng: me.lng, acc: me.acc, t: Date.now() }, 'manual'); return 'ok';
+}
+$('carActs').onclick = e => {
+  const b = e.target.closest('button[data-car]'); if (!b) return; askOrient();
+  const a = b.dataset.car;
+  if (a === 'here') { if (state.parking) ask('تغيّر مكان العربية؟', 'هحط مكانها الجديد هنا بدل القديم.', parkHere); else parkHere(); }
+  if (a === 'drive') { startGPS(); onDriveStart(me); toast('تمام — هسيب الشاشة صاحية، ولما تركن وتنزل هحفظ المكان', 'info'); }
+  if (a === 'go') { const r = guideToCar(); if (r === 'no_location') toast('لسه مش عارف مكانك — استنى الـGPS ثانية', ''); }
+  if (a === 'show') {
+    const pk = state.parking; showLayer.clearLayers();
+    if (pk.trail.length > 1) L.polyline(pk.trail, { color: '#ff4a1c', weight: 4, dashArray: '6 8' }).addTo(showLayer);
+    follow = false; $('follow').classList.remove('on');
+    map.fitBounds(L.latLngBounds([[pk.lat, pk.lng], ...(me ? [[me.lat, me.lng]] : []), ...pk.trail]), { padding: [40, 40], maxZoom: 18 });
+  }
+  if (a === 'clear') ask('خدت العربية؟', 'هشيل مكان الركنة المحفوظ.', clearParking);
+};
+setInterval(() => { if (state.parking) renderCar(); }, 30000);
+
+/* ---------- guidance ---------- */
+let guide = null;
+const ORIG = { lat: 0, lng: 0, k: 1 };
+function toXY(p, o) { return [(p[1] - o.lng) * o.k, (p[0] - o.lat) * 110574]; }
+function simplify(xy, tol) { // Douglas-Peucker, returns indices
+  const keep = new Uint8Array(xy.length); keep[0] = keep[xy.length - 1] = 1;
+  const st = [[0, xy.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let md = 0, mi = -1;
+    for (let i = a + 1; i < b; i++) { const d = segDist(xy[i], xy[a], xy[b]).d; if (d > md) { md = d; mi = i; } }
+    if (md > tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return [...keep].map((k, i) => k ? i : -1).filter(i => i >= 0);
+}
+function segDist(p, a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+  let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t));
+  const x = a[0] + t * dx, y = a[1] + t * dy;
+  return { d: Math.hypot(p[0] - x, p[1] - y), t, x, y };
+}
+function prepRoute(r) {
+  const o = { lat: r.pts[0][0], lng: r.pts[0][1] }; o.k = 111320 * Math.cos(rad(o.lat));
+  const all = r.pts.map(p => toXY(p, o));
+  const idx = simplify(all, 6);
+  const ll = idx.map(i => [r.pts[i][0], r.pts[i][1]]), xy = idx.map(i => all[i]);
+  const cum = [0]; for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+  const turns = [];
+  for (let i = 1; i < ll.length - 1; i++) {
+    if (cum[i] - cum[i - 1] < 8 && turns.length && cum[i] - turns[turns.length - 1].at < 15) continue;
+    const b1 = bearing(ll[i - 1], ll[i]), b2 = bearing(ll[i], ll[i + 1]);
+    const d = ((b2 - b1 + 540) % 360) - 180;
+    if (Math.abs(d) >= 35) turns.push({ at: cum[i], dir: d > 0 ? 'يمين' : 'شمال', sharp: Math.abs(d) > 110 });
+  }
+  return { o, ll, xy, cum, total: cum[cum.length - 1], turns };
+}
+function startGuidance(x) {
+  const r = typeof x === 'object' ? x : state.routes.find(y => y.id === x); if (!r) return 'not_found';
+  stopGuidance(true);
+  const g = prepRoute(r);
+  guide = { route: r, ...g, off: 0, isOff: false, spoken: new Set(), lastProg: 0, arrived: false };
+  showLayer.clearLayers();
+  guideLine.setLatLngs(g.ll);
+  L.circleMarker(g.ll[g.ll.length - 1], { radius: 9, color: '#fff', weight: 3, fillColor: '#ff4a1c', fillOpacity: 1 }).bindTooltip(r.to, { permanent: true, direction: 'top' }).addTo(showLayer);
+  $('guideBox').classList.remove('hidden');
+  $('guideTitle').textContent = r.temp ? `راجع للعربية على نفس الطريق اللي مشيته` : `${r.from} ← ${r.to} · المرة دي خدت ${fmtMin(r.dur)}`;
+  $('stopGuide').classList.toggle('hidden', !r.temp);
+  if (!r.temp && !rec) startRecording();
+  showTab('home'); syncAwake();
+  if (me) { map.fitBounds(L.latLngBounds([...g.ll, [me.lat, me.lng]]), { padding: [30, 30] }); guideStep(me); }
+  else map.fitBounds(L.latLngBounds(g.ll), { padding: [30, 30] });
+  follow = true; $('follow').classList.add('on');
+  say(r.temp ? 'يلا نرجع للعربية. امشي على الخط الأزرق' : `يلا بينا على ${r.to}. امشي على الخط الأزرق`);
+  return 'ok';
+}
+function stopGuidance(silent) {
+  if (!guide) return;
+  guide = null; guideLine.setLatLngs([]); showLayer.clearLayers();
+  $('guideBox').classList.add('hidden'); hideBanner(); syncAwake();
+}
+$('stopGuide').onclick = () => stopGuidance();
+function guideStep(p) {
+  const g = guide; if (!g || p.acc > 50) return;
+  const xy = toXY([p.lat, p.lng], g.o);
+  // nearest segment, preferring progress near the last known one
+  let best = { d: Infinity }, bi = 0;
+  for (let i = 0; i < g.xy.length - 1; i++) {
+    const s = segDist(xy, g.xy[i], g.xy[i + 1]);
+    const along = g.cum[i] + s.t * (g.cum[i + 1] - g.cum[i]);
+    const pen = along < g.lastProg - 40 ? 25 : 0; // avoid jumping backwards on loops
+    if (s.d + pen < best.d + (best.pen || 0)) { best = { ...s, along, pen }; bi = i; }
+  }
+  const thr = +(state.settings.offDist || 35);
+  const prog = best.along;
+  if (best.d > thr + Math.min(p.acc, 20)) {
+    g.off++;
+    if (g.off >= 3 && !g.isOff) {
+      g.isOff = true;
+      const back = bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]);
+      const msg = `خرجت عن طريقك! ارجع ناحية ${dirName(back)} حوالي ${Math.round(best.d)} متر`;
+      banner(msg, ''); say(msg); buzz([300, 150, 300]);
+    } else if (g.isOff) {
+      const back = bearing([p.lat, p.lng], [g.o.lat + best.y / 110574, g.o.lng + best.x / g.o.k]);
+      banner(`بعيد عن طريقك ${Math.round(best.d)} متر — ارجع ناحية ${dirName(back)}`, '');
+    }
+  } else {
+    if (g.isOff) { banner('رجعت لطريقك 👍', 'ok'); say('تمام، رجعت لطريقك'); setTimeout(hideBanner, 3000); }
+    g.off = 0; g.isOff = false; g.lastProg = Math.max(g.lastProg, prog);
+  }
+  const left = Math.max(0, g.total - prog);
+  $('prog').style.width = Math.min(100, prog / g.total * 100) + '%';
+  const pace = g.route.dur / Math.max(1, g.route.dist);
+  $('guideInfo').textContent = `فاضل ${fmtDist(left)} · تقريباً ${fmtMin(left * pace)}`;
+  const nt = g.turns.find(t => t.at > prog + 3);
+  if (nt) {
+    const dd = nt.at - prog;
+    $('nextTurn').textContent = `${nt.sharp ? 'لِف ورا ' : 'لِف '}${nt.dir} بعد ${Math.round(dd)} متر`;
+    if (!g.isOff && dd < 30 && !g.spoken.has(nt.at)) { g.spoken.add(nt.at); say(`بعد ${Math.round(dd / 5) * 5 || 5} متر، لف ${nt.dir}`); buzz([120]); }
+  } else $('nextTurn').textContent = left < 60 ? 'قرّبت توصل!' : 'كمّل على طول';
+  if (!g.arrived && left < 25 && hav([p.lat, p.lng], g.ll[g.ll.length - 1]) < 40) {
+    g.arrived = true; buzz([200, 100, 200, 100, 200]);
+    if (g.route.temp) { say('العربية هنا قدامك'); banner('العربية هنا قدامك!', 'ok'); setTimeout(() => { hideBanner(); stopGuidance(); }, 4000); return; }
+    say(`وصلت ${g.route.to}`); banner(`وصلت ${g.route.to}! 🎉`, 'ok');
+    setTimeout(() => { hideBanner(); finishAsk(); }, 1500);
+  }
+}
+
+/* ---------- feedback ---------- */
+function say(t) {
+  if (!$('voiceGuide').checked || !('speechSynthesis' in window)) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-EG'; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('ar')); if (v) u.voice = v; speechSynthesis.speak(u); } catch {}
+}
+const buzz = p => { try { navigator.vibrate?.(p); } catch {} };
+let bTimer;
+function banner(t, cls) { const b = $('banner'); b.textContent = t; b.className = cls; clearTimeout(bTimer); }
+function hideBanner() { $('banner').className = 'hidden'; }
+function toast(t, cls) { banner(t, cls); clearTimeout(bTimer); bTimer = setTimeout(hideBanner, 4000); }
+let askCb = null;
+function ask(title, text, yes) { $('askTitle').textContent = title; $('askText').textContent = text; askCb = yes; $('askDlg').showModal(); }
+$('askYes').onclick = () => { $('askDlg').close(); askCb?.(); askCb = null; };
+$('askNo').onclick = () => { $('askDlg').close(); askCb = null; };
+
+/* ---------- tabs ---------- */
+function showTab(t) {
+  document.querySelectorAll('#tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('hidden', p.id !== 'p-' + t));
+  if (t === 'routes') renderRoutes();
+  setTimeout(() => map.invalidateSize(), 50);
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); };
+
+/* ---------- settings ---------- */
+function bindSetting(id, key, prop = 'value') {
+  const el = $(id); if (state.settings[key] !== undefined) el[prop] = state.settings[key];
+  el.addEventListener('change', () => { state.settings[key] = el[prop]; save(); });
+}
+$('exportBtn').onclick = () => {
+  const blob = new Blob([JSON.stringify(state)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `tariqi-backup-${new Date().toLocaleDateString('en-CA')}.json`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('importBtn').onclick = () => $('importFile').click();
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!Array.isArray(d.routes)) throw 0;
+    const ids = new Set(state.routes.map(r => r.id));
+    for (const r of d.routes) if (!ids.has(r.id)) state.routes.push(r);
+    for (const p of d.places || []) if (!state.places.some(x => x.name === p.name)) state.places.push(p);
+    await save(); renderRoutes(); toast(`اترجّعت ${d.routes.length} مشاوير`, 'ok');
+  } catch { toast('الملف ده مش نسخة احتياطية صحيحة', ''); }
+  e.target.value = '';
+};
+$('wipe').onclick = () => ask('تمسح كل حاجة؟', 'كل المشاوير والأماكن هتتمسح من التليفون ومش هترجع. نزّل نسخة احتياطية الأول لو محتاجها.', async () => { state.routes = []; state.places = []; await save(); renderRoutes(); renderSugg(); });
+
+/* ---------- AI assistant ---------- */
+const chat = [];
+function addMsg(text, who) { const d = document.createElement('div'); d.className = 'msg ' + who; d.textContent = text; $('msgs').appendChild(d); d.scrollIntoView({ block: 'end' }); return d; }
+function context() {
+  const gs = groups().map(rs => ({ from: rs[0].from, to: rs[0].to, trips: rs.length, fastest_route_id: rs[0].id, fastest_min: Math.round(rs[0].dur / 60), avg_min: Math.round(rs.reduce((s, r) => s + r.dur, 0) / rs.length / 60), routes: rs.slice(0, 5).map(r => ({ id: r.id, min: Math.round(r.dur / 60), m: r.dist, date: new Date(r.date).toLocaleString('ar-EG') })) }));
+  const here = me ? nearestPlace([me.lat, me.lng], 250)?.name : null;
+  return { now: new Date().toLocaleString('ar-EG'), status: guide ? `بيمشي على مسار محفوظ من ${guide.route.from} لـ${guide.route.to}` : rec ? 'بيسجّل مشوار دلوقتي' : 'مش بيسجّل', current_place: here || (me ? 'مش قريب من مكان محفوظ' : 'الموقع لسه مش معروف'), places: state.places.map(p => p.name), route_groups: gs, motion: M.mode,
+    parking: state.parking ? { minutes_ago: Math.round((Date.now() - state.parking.t) / 60000), distance_m: me ? Math.round(hav([me.lat, me.lng], [state.parking.lat, state.parking.lng])) : null, direction: me ? dirName(bearing([me.lat, me.lng], [state.parking.lat, state.parking.lng])) : null, walked_from_car_m: Math.round(state.parking.walked || 0) } : null };
+}
+const TOOLS = [
+  { name: 'start_recording', description: 'ابدأ تسجيل مشوار جديد بالـGPS', input_schema: { type: 'object', properties: {} } },
+  { name: 'stop_and_save', description: 'وقّف التسجيل الحالي واحفظه باسم مكان البداية والنهاية', input_schema: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'] } },
+  { name: 'start_guidance', description: 'ابدأ توجيه المستخدم على مسار محفوظ (ارسم المسار ونبّهه لو خرج عنه أو قبل كل دورة)', input_schema: { type: 'object', properties: { route_id: { type: 'string' } }, required: ['route_id'] } },
+  { name: 'stop_guidance', description: 'وقّف التوجيه الحالي', input_schema: { type: 'object', properties: {} } },
+  { name: 'guide_to_car', description: 'وجّه المستخدم لعربيته المركونة على نفس الطريق اللي مشاه منها', input_schema: { type: 'object', properties: {} } },
+  { name: 'park_here', description: 'احفظ مكان المستخدم الحالي على إنه مكان ركن العربية', input_schema: { type: 'object', properties: {} } },
+  { name: 'clear_parking', description: 'امسح مكان ركن العربية (المستخدم خد عربيته)', input_schema: { type: 'object', properties: {} } },
+  { name: 'show_route', description: 'اعرض مسار محفوظ على الخريطة من غير توجيه', input_schema: { type: 'object', properties: { route_id: { type: 'string' } }, required: ['route_id'] } }
+];
+function runTool(name, inp) {
+  switch (name) {
+    case 'start_recording': return startRecording();
+    case 'stop_and_save': { const r = saveCurrent(inp.from, inp.to); return r ? `saved ${r.id}, ${Math.round(r.dur / 60)} min` : 'no active recording or too short'; }
+    case 'start_guidance': return startGuidance(inp.route_id);
+    case 'stop_guidance': stopGuidance(); return 'ok';
+    case 'guide_to_car': return guideToCar();
+    case 'park_here': return parkHere();
+    case 'clear_parking': clearParking(); return 'ok';
+    case 'show_route': { const r = state.routes.find(x => x.id === inp.route_id); if (!r) return 'not_found'; showRoute(r); return 'ok'; }
+  }
+  return 'unknown tool';
+}
+const SYS = `إنت "مساعد طريقي"، مساعد جوّه تطبيق بيسجّل مشاوير المستخدم على رجليه بالـGPS ويحفظها، علشان يمشي في الطرق اللي يعرفها وما يتوهش، بدل ما خرايط جوجل تغيّرله الطريق كل شوية.
+- اتكلم بالعامية المصرية، ردود قصيرة وواضحة (المستخدم ممكن يكون ماشي في الشارع).
+- لو طلب يروح مكان، دوّر في route_groups على المجموعة اللي from بتاعها هو current_place (لو معروف) و to هو المكان المطلوب، واستخدم fastest_route_id مع أداة start_guidance. لو فيه أكتر من احتمال أو المكان مش موجود، اسأله.
+- لو قال "خلصت" أو "وصلت" وهو بيسجّل، احفظ بـstop_and_save بأسماء الأماكن (استخدم أسماء موجودة في places لو مناسبة).
+- ما تخترعش طرق أو أماكن مش في البيانات. إنت ما عندكش خريطة شوارع؛ معلوماتك هي المشاوير المحفوظة بس.
+- ممكن تقارن الأوقات وتقوله أنهي طريق أسرع ومتوسط وقته.
+- التطبيق بيحس لوحده إمتى المستخدم ركن العربية ونزل يمشي (من فرق السرعة) وبيحفظ مكانها في parking. لو سأل "العربية فين" قوله بعدها وناحيتها من parking، ولو عايز يرجعلها استخدم guide_to_car. لو قال "ركنت هنا" استخدم park_here، ولو قال إنه خد العربية استخدم clear_parking.`;
+async function sendChat(text) {
+  const key = $('apiKey').value.trim();
+  addMsg(text, 'u');
+  if (!key) { addMsg('علشان أقدر أرد، حط مفتاح API في تبويب الإعدادات الأول.', 's'); return; }
+  chat.push({ role: 'user', content: `${text}\n\n<app_state>${JSON.stringify(context())}</app_state>` });
+  while (chat.length > 24) chat.shift();
+  while (chat.length && (chat[0].role !== 'user' || typeof chat[0].content !== 'string')) chat.shift();
+  const wait = addMsg('…', 'a');
+  try {
+    for (let i = 0; i < 5; i++) {
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+        body: JSON.stringify({ model: $('model').value, max_tokens: 800, system: SYS, tools: TOOLS, messages: chat })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || res.status);
+      chat.push({ role: 'assistant', content: data.content });
+      const txt = data.content.filter(c => c.type === 'text').map(c => c.text).join('\n').trim();
+      if (data.stop_reason !== 'tool_use') { wait.textContent = txt || 'تمام.'; if ($('speakReplies').checked) sayAlways(txt); break; }
+      if (txt) wait.textContent = txt;
+      const results = data.content.filter(c => c.type === 'tool_use').map(c => ({ type: 'tool_result', tool_use_id: c.id, content: String(runTool(c.name, c.input || {})) }));
+      chat.push({ role: 'user', content: results });
+    }
+  } catch (err) {
+    wait.className = 'msg s'; wait.textContent = 'حصلت مشكلة في الاتصال بالمساعد: ' + err.message;
+    chat.pop();
+  }
+}
+function sayAlways(t) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'ar-EG'; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('ar')); if (v) u.voice = v; speechSynthesis.speak(u); } catch {} }
+$('chatForm').onsubmit = e => { e.preventDefault(); const t = $('chatIn').value.trim(); if (!t) return; $('chatIn').value = ''; sendChat(t); };
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) $('mic').classList.add('hidden');
+let recog = null;
+$('mic').onclick = () => {
+  if (recog) { recog.stop(); return; }
+  recog = new SR(); recog.lang = 'ar-EG'; recog.interimResults = false;
+  $('mic').classList.add('on');
+  recog.onresult = e => { const t = e.results[0][0].transcript; if (t) sendChat(t); };
+  recog.onend = () => { recog = null; $('mic').classList.remove('on'); };
+  recog.onerror = () => { addMsg('ما سمعتكش كويس، جرّب تاني.', 's'); };
+  try { recog.start(); } catch { recog = null; $('mic').classList.remove('on'); }
+};
+
+/* ---------- boot ---------- */
+(async () => {
+  await load();
+  bindSetting('apiKey', 'apiKey'); bindSetting('model', 'model'); bindSetting('offDist', 'offDist');
+  bindSetting('voiceGuide', 'voiceGuide', 'checked'); bindSetting('carAuto', 'carAuto', 'checked'); bindSetting('driveAwake', 'driveAwake', 'checked'); bindSetting('speakReplies', 'speakReplies', 'checked');
+  setBase(state.settings.base === 'sat' ? 'sat' : 'street');
+  renderRoutes(); renderCar(); startGPS();
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  window.__tariqi = { get state() { return state; }, get guide() { return guide; }, get rec() { return rec; }, M, CFG, startGuidance, saveCurrent,
+    feed: (lat, lng, t, spd = null, acc = 5) => onPos({ coords: { latitude: lat, longitude: lng, accuracy: acc, speed: spd, heading: null }, timestamp: t }) };
+})();
+}
+</script>
+</body>
+</html>
